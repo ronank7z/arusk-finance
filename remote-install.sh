@@ -39,9 +39,26 @@ fi
 
 echo "Node: $(node --version)  npm: $(npm --version)"
 [ -d node_modules ] || npm install --no-audit --no-fund
+
+# Import database SQLite (arusk.db di folder ini) SEBELUM service pertama kali jalan.
+# Aman untuk re-run: DB yang sudah ada di server TIDAK ditimpa kecuali FORCE_DB_IMPORT=1.
+imported_db=0
+if [ -f arusk.db ]; then
+  DATA_DIR="$HOME/.local/share/arusk/data"
+  mkdir -p "$DATA_DIR"
+  if [ -f "$DATA_DIR/arusk.db" ] && [ "${FORCE_DB_IMPORT:-0}" != "1" ]; then
+    echo "Database sudah ada di server ($DATA_DIR/arusk.db) — import arusk.db dilewati. Pakai FORCE_DB_IMPORT=1 untuk menimpa."
+  else
+    [ -f "$DATA_DIR/arusk.db" ] && cp "$DATA_DIR/arusk.db" "$DATA_DIR/arusk.db.bak-before-import"
+    cp arusk.db "$DATA_DIR/arusk.db"
+    imported_db=1
+    echo "Database SQLite diimpor: $DATA_DIR/arusk.db"
+  fi
+fi
+
 ./install.sh
 
-if [ -f arusk-state.json ]; then
+if [ "$imported_db" = "0" ] && [ -f arusk-state.json ]; then
   echo "Mengimpor data dari arusk-state.json ..."
   curl -sS -X PUT -H 'Content-Type: application/json' --data-binary @arusk-state.json \
     "http://127.0.0.1:$PORT/api/state" >/dev/null && echo "Import data selesai."
