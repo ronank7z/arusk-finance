@@ -1,0 +1,15 @@
+[Unit]
+Description=ArusKu Finance Tracker (MVP local server)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=__INSTALL_DIR__
+Environment=PORT=__PORT__
+Environment=HOST=__HOST__
+ExecStart=__NODE__ __INSTALL_DIR__/server.mjs
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

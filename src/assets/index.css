@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --primary: 174 72% 24%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 174 60% 96%;
+    --accent-foreground: 174 72% 24%;
+    --destructive: 0 84% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 174 72% 32%;
+    --radius: 0.75rem;
+  }
+  * { border-color: hsl(var(--border)); }
+  body { @apply bg-background text-foreground; }
+}
+
+/* --- legacy app styles (extracted verbatim from former single-file app) --- */
+  *{font-family:'Inter',system-ui,sans-serif}
+  .font-display{font-family:'Plus Jakarta Sans',sans-serif}
+  body{background:#EEF1F6;color:#0F172A}
+  ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:99px}::-webkit-scrollbar-track{background:transparent}
+  .card{background:#fff;border:1px solid #E6EAF2;border-radius:20px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  .input{width:100%;border:1.5px solid #E2E8F0;border-radius:12px;padding:10px 14px;font-size:14px;outline:none;background:#fff}
+  .input:focus{border-color:#0F766E;box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+  .label{font-size:12px;font-weight:600;color:#64748B;margin-bottom:6px;display:block;text-transform:uppercase;letter-spacing:.04em}
+  .btn-primary{background:#0F766E;color:#fff;font-weight:700;border-radius:12px;padding:10px 18px;font-size:14px;transition:.15s}
+  .btn-primary:hover{background:#115E59}
+  .btn-ghost{background:#fff;border:1.5px solid #E2E8F0;color:#334155;font-weight:600;border-radius:12px;padding:10px 16px;font-size:14px}
+  .btn-ghost:hover{border-color:#0F766E;color:#0F766E}
+  .nav-btn{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border-radius:12px;font-size:14px;font-weight:500;color:#94A3B8;transition:.15s;text-align:left;white-space:nowrap}
+  .nav-btn:hover{color:#fff;background:rgba(255,255,255,.06)}
+  .nav-btn.active{background:linear-gradient(90deg,#0F766E,#14B8A6);color:#fff;font-weight:700;box-shadow:0 8px 20px rgba(15,118,110,.35)}
+  .nav-btn svg{width:20px;height:20px;flex-shrink:0}
+  .chip{padding:7px 16px;border-radius:99px;font-size:13px;font-weight:600;border:1.5px solid #E2E8F0;background:#fff;color:#475569;cursor:pointer;transition:.15s;white-space:nowrap}
+  .chip:hover{border-color:#0F766E;color:#0F766E}
+  .chip.active{background:#0F172A;color:#fff;border-color:#0F172A}
+  .badge{font-size:10px;font-weight:700;padding:3px 9px;border-radius:99px;letter-spacing:.03em}
+  .modal-bg{background:rgba(2,6,23,.55);backdrop-filter:blur(4px)}
+  .modal-box{animation:pop .18s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+  .toast{animation:slidein .25s ease}
+  @keyframes slidein{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+  @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.35}}
+  .live-dot{width:8px;height:8px;border-radius:99px;background:#34D399;animation:pulse-dot 1.6s infinite}
+  .prog{height:8px;border-radius:99px;background:#EEF2F7;overflow:hidden}
+  .prog>div{height:100%;border-radius:99px;transition:width .5s ease}
+  table th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;font-weight:700;text-align:left;padding:12px 16px;border-bottom:1px solid #EEF2F7}
+  table td{padding:14px 16px;font-size:14px;border-bottom:1px solid #F1F5F9}
+  .bank-card{transition:.2s}.bank-card:hover{transform:translateY(-3px);box-shadow:0 16px 32px rgba(15,23,42,.10)}
+  .provider-btn{transition:.15s;cursor:pointer}.provider-btn:hover{transform:translateY(-2px);border-color:#0F766E!important}
+  .provider-btn.selected{border-color:#0F766E!important;background:#F0FDF9;box-shadow:0 0 0 3px rgba(15,118,110,.15)}
+  @media(max-width:900px){
+    aside#sidebar{width:100%!important;height:auto!important;position:relative!important}
+    #sidebar nav{flex-direction:row!important;overflow-x:auto;padding:8px 12px!important}
+    #layout{flex-direction:column}
+    .side-hide{display:none!important}
+  }

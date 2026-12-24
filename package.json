@@ -1,0 +1,32 @@
+{
+  "name": "arusk-finance",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "ArusKu — all-in-one finance tracker & net worth (Vue 3 + Vite + shadcn-vue + SQLite MVP)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.7",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-vue-next": "^0.525.0",
+    "reka-ui": "^2.3.1",
+    "tailwind-merge": "^3.3.1",
+    "vue": "^3.5.17"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
+    "autoprefixer": "^10.4.21",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.17",
+    "vite": "^7.0.4"
+  },
+  "engines": {
+    "node": ">=22.5 (node:sqlite) — fallback JSON otomatis bila tidak tersedia"
+  }
+}

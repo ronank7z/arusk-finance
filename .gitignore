@@ -1,0 +1,12 @@
+dist/
+data/
+node_modules/
+*.log
+*.tar.gz
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+arusk-state.json
+state.json
+recovered-*.json
