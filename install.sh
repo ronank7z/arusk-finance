@@ -53,6 +53,33 @@ if command -v systemctl >/dev/null 2>&1; then
   fi
 fi
 
+# Bila --user gagal (sering di server/no-session) dan dijalankan sebagai root dengan systemd sebagai PID 1,
+# pakai SYSTEM service saja — autostart saat boot tanpa perlu login sesi user.
+if [ "$installed" = "0" ] && [ "$(id -u)" = "0" ] && command -v systemctl >/dev/null 2>&1 && [ "$(ps -p 1 -o comm= 2>/dev/null)" = "systemd" ]; then
+  echo "systemd --user tidak tersedia — memasang systemd system service (root)..."
+  cat > /etc/systemd/system/arusku.service <<EOF
+[Unit]
+Description=ArusKu Finance Tracker (MVP local server)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=$INSTALL_DIR
+Environment=PORT=$PORT
+Environment=HOST=$HOST_VAL
+ExecStart=$NODE_BIN $INSTALL_DIR/server.mjs
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  if systemctl daemon-reload && systemctl enable --now arusku.service; then
+    installed=1
+    echo "systemd system service terpasang & aktif (autostart saat boot, tanpa login)."
+  fi
+fi
+
 if [ "$installed" = "0" ]; then
   echo "systemd tidak tersedia/gagal — memakai autostart desktop (XDG) sebagai fallback."
   mkdir -p "$(dirname "$DESKTOP_DST")"
