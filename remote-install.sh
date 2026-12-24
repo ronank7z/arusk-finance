@@ -43,17 +43,24 @@ echo "Node: $(node --version)  npm: $(npm --version)"
 # Import database SQLite (arusk.db di folder ini) SEBELUM service pertama kali jalan.
 # Aman untuk re-run: DB yang sudah ada di server TIDAK ditimpa kecuali FORCE_DB_IMPORT=1.
 imported_db=0
-if [ -f arusk.db ]; then
+DB_SRC=""
+for cand in "./arusk.db" "$HOME/arusk.db" "/root/arusk.db"; do
+  [ -f "$cand" ] && DB_SRC="$cand" && break
+done
+if [ -n "$DB_SRC" ]; then
   DATA_DIR="$HOME/.local/share/arusk/data"
   mkdir -p "$DATA_DIR"
   if [ -f "$DATA_DIR/arusk.db" ] && [ "${FORCE_DB_IMPORT:-0}" != "1" ]; then
-    echo "Database sudah ada di server ($DATA_DIR/arusk.db) — import arusk.db dilewati. Pakai FORCE_DB_IMPORT=1 untuk menimpa."
+    echo "Database sudah ada di server ($DATA_DIR/arusk.db) — import $DB_SRC dilewati. Pakai FORCE_DB_IMPORT=1 untuk menimpa."
   else
     [ -f "$DATA_DIR/arusk.db" ] && cp "$DATA_DIR/arusk.db" "$DATA_DIR/arusk.db.bak-before-import"
-    cp arusk.db "$DATA_DIR/arusk.db"
+    cp "$DB_SRC" "$DATA_DIR/arusk.db"
     imported_db=1
-    echo "Database SQLite diimpor: $DATA_DIR/arusk.db"
+    echo "Database SQLite diimpor dari $DB_SRC ke $DATA_DIR/arusk.db"
   fi
+else
+  echo "PERINGATAN: arusk.db tidak ditemukan (./arusk.db, ~/arusk.db) — server akan mulai dengan database KOSONG."
+  echo "  Kirim file-nya dulu: scp arusk.db root@192.168.254.10:/root/ lalu jalankan ulang skrip ini."
 fi
 
 ./install.sh

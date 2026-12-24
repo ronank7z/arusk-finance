@@ -82,6 +82,8 @@ fi
 
 if [ "$installed" = "0" ]; then
   echo "systemd tidak tersedia/gagal — memakai autostart desktop (XDG) sebagai fallback."
+  echo "  PID 1 saat ini: $(ps -p 1 -o comm= 2>/dev/null || echo '?') | systemctl --user: $(systemctl --user status 2>&1 | head -1)"
+  echo "  Bila ini container tanpa systemd (PID 1 bukan systemd), autostart desktop TIDAK akan jalan saat boot — pakai Dockerfile (docker run --restart unless-stopped) atau cron @reboot. Lihat README."
   mkdir -p "$(dirname "$DESKTOP_DST")"
   cat > "$DESKTOP_DST" <<EOF
 [Desktop Entry]

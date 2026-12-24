@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+data
+arusk-state.json
+arusk-mvp.tar.gz
+arusk-server-bundle.tar.gz
+*.log
+*.db.bak-*
