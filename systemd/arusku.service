@@ -7,6 +7,7 @@ Type=simple
 WorkingDirectory=__INSTALL_DIR__
 Environment=PORT=__PORT__
 Environment=HOST=__HOST__
+Environment=DATA_DIR=__INSTALL_DIR__/data
 ExecStart=__NODE__ __INSTALL_DIR__/server.mjs
 Restart=on-failure
 RestartSec=3

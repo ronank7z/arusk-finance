@@ -1,3 +1,7 @@
+# Nama project DIKUNCI ("arusk") agar nama volume stabil di folder mana pun / kapan pun redeploy.
+# Volume arusk-data TIDAK boleh dihapus (docker compose down -v akan me-reset database).
+name: arusk
+
 services:
   arusk:
     build: .
@@ -8,6 +12,7 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 8787
+      DATA_DIR: /app/data
     volumes:
       - arusk-data:/app/data
 

@@ -48,7 +48,7 @@ for cand in "./arusk.db" "$HOME/arusk.db" "/root/arusk.db"; do
   [ -f "$cand" ] && DB_SRC="$cand" && break
 done
 if [ -n "$DB_SRC" ]; then
-  DATA_DIR="$HOME/.local/share/arusk/data"
+  DATA_DIR="${ARUSK_DATA_DIR:-${DATA_DIR:-$HOME/.local/share/arusk/data}}"
   mkdir -p "$DATA_DIR"
   if [ -f "$DATA_DIR/arusk.db" ] && [ "${FORCE_DB_IMPORT:-0}" != "1" ]; then
     echo "Database sudah ada di server ($DATA_DIR/arusk.db) — import $DB_SRC dilewati. Pakai FORCE_DB_IMPORT=1 untuk menimpa."

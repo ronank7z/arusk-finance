@@ -57,6 +57,12 @@ fi
 # pakai SYSTEM service saja — autostart saat boot tanpa perlu login sesi user.
 if [ "$installed" = "0" ] && [ "$(id -u)" = "0" ] && command -v systemctl >/dev/null 2>&1 && [ "$(ps -p 1 -o comm= 2>/dev/null)" = "systemd" ]; then
   echo "systemd --user tidak tersedia — memasang systemd system service (root)..."
+  # Database system service tinggal di /var/lib/arusk (di luar folder aplikasi, tidak ikut ter-reset saat redeploy).
+  mkdir -p /var/lib/arusk
+  if [ ! -f /var/lib/arusk/arusk.db ] && [ -f "$INSTALL_DIR/data/arusk.db" ]; then
+    cp "$INSTALL_DIR/data/arusk.db" /var/lib/arusk/arusk.db
+    echo "Database existing dipindahkan sekali ke /var/lib/arusk/arusk.db"
+  fi
   cat > /etc/systemd/system/arusku.service <<EOF
 [Unit]
 Description=ArusKu Finance Tracker (MVP local server)
@@ -67,6 +73,7 @@ Type=simple
 WorkingDirectory=$INSTALL_DIR
 Environment=PORT=$PORT
 Environment=HOST=$HOST_VAL
+Environment=DATA_DIR=/var/lib/arusk
 ExecStart=$NODE_BIN $INSTALL_DIR/server.mjs
 Restart=on-failure
 RestartSec=3
