@@ -1740,10 +1740,40 @@ function saveSettings(){
   toast('Pengaturan tersimpan. Kurs USD/IDR '+rate().toLocaleString('id-ID'));
 }
 function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-function exportJSON(){download('arusk-data-'+todayISO()+'.json',JSON.stringify(state,null,2),'application/json');toast('Data diekspor (JSON). Simpan sebagai cadangan.')}
+function exportJSON(){
+  const uname=_currentUser||(state.settings&&state.settings.userName)||'lokal';
+  const payload={app:'arusk',type:'arusk-backup',version:1,username:uname,exportedAt:new Date().toISOString(),state:state};
+  const fname='arusk-backup-'+uname+'-'+todayISO()+'-'+new Date().toTimeString().slice(0,5).replace(':','')+'.json';
+  download(fname,JSON.stringify(payload,null,2),'application/json');
+  toast('Backup data <b>'+esc(uname)+'</b> terunduh: '+state.accounts.length+' rekening, '+state.transactions.length+' transaksi, '+state.holdings.length+' investasi. Simpan file ini di tempat aman.');
+}
 function importJSON(ev){
   const f=ev.target.files[0];if(!f)return;
-  f.text().then(txt=>{try{const data=JSON.parse(txt);if(!data.accounts||!data.transactions)throw 0;if(!confirm('Timpa semua data saat ini dengan file ini?'))return;state=data;migrateInvestments();save();window.invTab='All';go('dashboard');toast('Data berhasil diimpor.')}catch(e){toast('File JSON tidak valid.',false)}});
+  f.text().then(txt=>{
+    try{
+      const data=JSON.parse(txt);
+      const isBackup=!!(data&&data.type==='arusk-backup'&&data.state);
+      const src=isBackup?data.state:data;
+      if(!src||!Array.isArray(src.accounts)||!Array.isArray(src.transactions))throw new Error('format');
+      const srcUser=isBackup?(data.username||'?'):'(file lama tanpa metadata)';
+      const detail=isBackup?('Sumber: '+srcUser+' - diekspor '+new Date(data.exportedAt).toLocaleString('id-ID')):'Format lama (tanpa metadata akun)';
+      const mismatch=isBackup&&_currentUser&&data.username&&data.username!==_currentUser?('\nCATATAN: backup ini milik user "'+data.username+'" — isinya akan menjadi data akun '+_currentUser+' yang sedang login.'):'';
+      if(!confirm('Pulihkan backup ini ke akun '+(_currentUser||'ini')+'?\n\n'+detail+'\nIsi: '+src.accounts.length+' rekening, '+src.transactions.length+' transaksi, '+(src.holdings||[]).length+' investasi'+mismatch+'\n\nPERINGATAN: Seluruh data akun ini saat ini akan DITIMPA. Lanjutkan?'))return;
+      state=src;
+      if(!Array.isArray(state.dividends))state.dividends=[];
+      if(!Array.isArray(state.liquidations))state.liquidations=[];
+      if(!Array.isArray(state.goals))state.goals=[];
+      if(!Array.isArray(state.allocations))state.allocations=[];
+      if(!Array.isArray(state.holdings))state.holdings=[];
+      if(!Array.isArray(state.budgets))state.budgets=[];
+      if(!Array.isArray(state.categories)||!state.categories.length)state.categories=freshState().categories;
+      if(!state.settings)state.settings={userName:'Pengguna',usdRate:16200,budgetMonth:monthKey(),divCurrency:'USD'};
+      if(!state.settings.divCurrency)state.settings.divCurrency='USD';
+      migrateInvestments();
+      window.invTab='All';save();go('dashboard');
+      toast('Backup berhasil dipulihkan ke akun <b>'+esc(_currentUser||'ini')+'</b>.');
+    }catch(e){toast('File backup tidak valid.',false)}
+  });
   ev.target.value='';
 }
 function exportCSV(){

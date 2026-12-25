@@ -429,6 +429,15 @@ onMounted(async () => { await import('./legacy.js'); });
             </div>
           </div>
           <div class="card p-6 lg:col-span-2">
+            <h3 class="font-display font-extrabold text-lg">Backup &amp; Pulihkan Data Akun Ini</h3>
+            <p class="text-[13px] text-slate-500 mt-1">Unduh seluruh data akun yang sedang Anda pakai sebagai satu file backup, lalu pulihkan kapan saja — misalnya setelah pindah perangkat/server atau untuk berjaga-jaga. Backup hanya berisi data akun ini; memulihkannya hanya menimpa data akun ini, tidak menyentuh akun pengguna lain.</p>
+            <div class="flex flex-wrap gap-3 mt-4">
+              <button onclick="exportJSON()" class="btn-primary text-[13px]">⬇ Unduh Backup (.json)</button>
+              <label class="btn-ghost text-[13px] cursor-pointer">⬆ Pulihkan dari Backup (.json)<input id="backupFileInput" type="file" accept=".json,application/json" class="hidden" onchange="importJSON(event)"></label>
+            </div>
+            <p class="text-[12px] text-slate-400 mt-3">File backup berisi seluruh data keuangan akun ini (rekening, transaksi, investasi, dividen, goal, anggaran) — simpan di tempat privat, jangan dibagikan ke publik.</p>
+          </div>
+          <div class="card p-6 lg:col-span-2">
             <h3 class="font-display font-extrabold text-lg">Tentang ArusKu</h3>
             <p class="text-sm text-slate-600 mt-3 leading-relaxed">Platform all-in-one untuk melacak kekayaan bersih: rekening bank Indonesia (BCA, Mandiri, BRI, BNI, CIMB Niaga, Danamon, Permata, Jenius, Jago, Blu, SeaBank, BSI), e-wallet (GoPay, OVO, DANA, ShopeePay, LinkAja), e-money (Mandiri e-Money, BRIZZI, TapCash), kartu kredit &amp; pinjaman, pemasukan/pengeluaran manual, anggaran per kategori, serta tracker investasi saham IDX, saham AS, reksa dana &amp; pasar uang, SBN, kripto, emas, dividend tracker dengan tampilan USD/Rupiah, dan pencairan investasi dengan realisasi laba/rugi. Data tersimpan di server lokal MVP (SQLite `data/arusk.db`, hanya di mesin Anda) saat dibuka lewat server, atau di localStorage browser saat dibuka langsung sebagai file.</p>
           </div>
