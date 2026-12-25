@@ -136,6 +136,13 @@ onMounted(async () => { await import('./legacy.js'); });
 
         <div class="card p-6 mt-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
+            <div><h3 class="font-display font-extrabold text-lg">Goal Investasi</h3><p class="text-[12px] text-slate-500">Progress dana per tujuan — Dana Darurat, Pensiun, dll.</p></div>
+            <div class="flex gap-2"><button onclick="go('goals')" class="btn-ghost text-[13px]">Buka Goal</button><button onclick="openGoal()" class="btn-primary text-[13px]">＋ Goal</button></div>
+          </div>
+          <div id="dashGoals" class="mt-4"></div>
+        </div>
+        <div class="card p-6 mt-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div><h3 class="font-display font-extrabold text-lg">Dividend Tracker</h3>
             <p class="text-[12px] text-slate-500">Dividen diterima dari saham IDX &amp; AS · ditampilkan dalam <b id="dashDivCurLabel">USD</b> — ganti USD/Rupiah di halaman Dividen</p></div>
             <div class="flex gap-2"><button onclick="go('dividends')" class="btn-ghost text-[13px]">Buka Tracker</button><button onclick="openDividend()" class="btn-primary text-[13px]">＋ Catat Dividen</button></div>
@@ -227,7 +234,7 @@ onMounted(async () => { await import('./legacy.js'); });
             <div id="invTabs" class="flex gap-2 flex-wrap"></div>
             <button onclick="openHoldingNew()" class="btn-primary text-[13px] ml-auto">＋ Tambah Investasi</button>
           </div>
-          <div class="overflow-x-auto -mx-5 px-5"><table class="w-full min-w-[900px]"><thead><tr class="bg-slate-50/70"><th>Aset</th><th>Kelas</th><th class="!text-right">Jumlah</th><th class="!text-right">Harga Beli</th><th class="!text-right">Harga Kini</th><th class="!text-right">Nilai (Rp)</th><th class="!text-right">P/L</th><th></th></tr></thead><tbody id="invTable"></tbody></table></div>
+          <div class="overflow-x-auto -mx-5 px-5"><table class="w-full min-w-[900px]"><thead><tr class="bg-slate-50/70"><th>Aset</th><th>Kelas</th><th>Goal</th><th class="!text-right">Jumlah</th><th class="!text-right">Harga Beli</th><th class="!text-right">Harga Kini</th><th class="!text-right">Nilai (Rp)</th><th class="!text-right">P/L</th><th></th></tr></thead><tbody id="invTable"></tbody></table></div>
           <div id="invEmpty" class="hidden text-center py-14 text-slate-400"><div class="text-4xl mb-2">📈</div><div class="font-semibold text-slate-600">Portofolio masih kosong</div><p class="text-sm mt-1">Tambahkan saham IDX/AS, reksa dana pasar uang, kripto, atau emas.</p></div>
           <p class="text-[12px] text-slate-400 mt-4">Harga saham IDX (.JK) &amp; AS diambil real-time online dari Yahoo Finance, kripto dari CoinGecko, emas dari futures GC=F, dan kurs USD/IDR dari open.er-api.com — gratis tanpa API key. Reksa dana, pasar uang &amp; SBN tetap input manual (NAB), karena tidak ada API publik gratis untuk NAV-nya.</p>
         </div>
@@ -284,6 +291,21 @@ onMounted(async () => { await import('./legacy.js'); });
           <div id="divEmpty" class="hidden text-center py-14 text-slate-400"><div class="text-5xl mb-2 font-black text-slate-200">%</div><div class="font-semibold text-slate-600">Belum ada dividen tercatat</div><p class="text-sm mt-1">Catat dividen pertama saham IDX/AS Anda — tombol +Dividen juga ada di tiap baris halaman Investasi.</p></div>
         </div>
         <p class="text-[12px] text-slate-400 mt-4 pb-4">Konversi USD↔IDR memakai kurs saat ini (<span id="divRateInfo2"></span>) — perbarui di Pengaturan atau saat “Ambil Harga Real-Time”. Pajak bawaan: IDX 10%, AS 30% (withholding) — bisa diubah per catatan.</p>
+      </section>
+
+      <!-- ===== INVESTMENT GOALS ===== -->
+      <section id="page-goals" class="page hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div><h3 class="font-display font-extrabold text-xl">Goal Investasi</h3><p class="text-[13px] text-slate-500 mt-1 max-w-2xl">Tag fungsi tiap investasi per tujuan — satu goal bisa berisi gabungan saham, RDPU, RDPT, emas, dll. Satu investasi juga bisa dibagi ke beberapa goal.</p></div>
+          <button class="btn-primary" onclick="openGoal()">＋ Tambah Goal</button>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5" id="goalSummary"></div>
+        <div id="goalGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        <div class="card p-6 mt-5 mb-4">
+          <h3 class="font-bold mb-1">Belum Teralokasi ke Goal</h3>
+          <p class="text-[12px] text-slate-400 mb-4">Investasi yang jumlahnya belum penuh ter-tag. Klik Atur Goal untuk membaginya.</p>
+          <div id="goalUnallocated"></div>
+        </div>
       </section>
 
       <!-- ===== REPORT / PDF ===== -->
@@ -527,6 +549,36 @@ onMounted(async () => { await import('./legacy.js'); });
         <div id="liqAccountRow" style="display:none"><label class="label">Masuk ke Rekening</label><select id="liqAccount" class="input"></select></div>
       </div>
       <div class="flex gap-3 mt-7"><button type="button" onclick="closeModals()" class="btn-ghost flex-1">Batal</button><button id="liqSaveBtn" class="btn-primary flex-1">Cairkan Sekarang</button></div>
+    </form>
+
+    <!-- Investment Goal -->
+    <form id="formGoal" class="modal-pane p-6 lg:p-8 hidden" onsubmit="return saveGoal(event)">
+      <div class="flex justify-between items-center mb-5"><h3 id="goalModalTitle" class="font-display font-extrabold text-xl">Tambah Goal Investasi</h3><button type="button" onclick="closeModals()" class="text-2xl text-slate-400 hover:text-slate-700 leading-none">×</button></div>
+      <div class="space-y-4">
+        <div><label class="label">Nama Goal</label><input id="goalName" required class="input" placeholder="mis. Dana Darurat, Pensiun, DP Rumah…"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="label">Target (Rp)</label><input id="goalTarget" type="number" min="0" step="any" class="input" placeholder="50.000.000"></div>
+          <div><label class="label">Deadline (opsional)</label><input id="goalDeadline" type="date" class="input"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-3 items-end">
+          <div><label class="label">Warna</label><input id="goalColor" type="color" class="input !p-1 h-[44px]" value="#0F766E"></div>
+          <div class="col-span-2"><label class="label">Catatan (opsional)</label><input id="goalNote" class="input" placeholder="mis. 6× pengeluaran bulanan"></div>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-7"><button type="button" onclick="closeModals()" class="btn-ghost flex-1">Batal</button><button class="btn-primary flex-1">Simpan Goal</button></div>
+    </form>
+
+    <!-- Goal allocation per holding -->
+    <form id="formAllocation" class="modal-pane p-6 lg:p-8 hidden" onsubmit="return saveAllocation(event)">
+      <div class="flex justify-between items-center mb-5"><h3 id="allocModalTitle" class="font-display font-extrabold text-xl">Atur Alokasi Goal</h3><button type="button" onclick="closeModals()" class="text-2xl text-slate-400 hover:text-slate-700 leading-none">×</button></div>
+      <div class="space-y-4">
+        <div><label class="label">Investasi</label><select id="allocHolding" class="input" onchange="loadAllocRows()"></select>
+        <div id="allocInfo" class="text-[12px] text-slate-500 mt-2"></div></div>
+        <div id="allocGoalRows" class="space-y-2"></div>
+        <div id="allocPreview" class="rounded-2xl bg-teal-50 border border-teal-100 px-4 py-3 text-[13px] text-slate-600"></div>
+        <p class="text-[12px] text-slate-400">Isi jumlah (lembar/unit/gram) per goal. Kosong/0 = tidak dialokasikan. Sisa yang belum diisi tetap “belum teralokasi”.</p>
+      </div>
+      <div class="flex gap-3 mt-7"><button type="button" onclick="closeModals()" class="btn-ghost flex-1">Batal</button><button class="btn-primary flex-1">Simpan Alokasi</button></div>
     </form>
 
     <!-- Dividend -->

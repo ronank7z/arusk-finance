@@ -114,7 +114,7 @@ function freshState(){
     ['Gaji & Upah','income','#059669'],['Freelance & Proyek','income','#0D9488'],['Bisnis & Online','income','#2563EB'],['Dividen & Bunga','income','#D97706'],['Pemasukan Lainnya','income','#64748B'],
     ['Makanan & Minuman','expense','#EA580C'],['Transport & Bahan Bakar','expense','#2563EB'],['Belanja & Fashion','expense','#DB2777'],['Tagihan & Utilitas','expense','#D97706'],['Hiburan','expense','#7C3AED'],['Kesehatan','expense','#DC2626'],['Pendidikan','expense','#0891B2'],['Keluarga & Titipan','expense','#059669'],['Lainnya','expense','#64748B'],
   ].map((c,i)=>({id:'cat'+i,name:c[0],type:c[1],color:c[2]}));
-  return {accounts:[],transactions:[],categories:cats,holdings:[],budgets:[],dividends:[],liquidations:[],investTx:[],investSeq:1,settings:{userName:'Pengguna',usdRate:16200,budgetMonth:now,priceUpdatedAt:null,fxUpdatedAt:null}};
+  return {accounts:[],transactions:[],categories:cats,holdings:[],budgets:[],dividends:[],liquidations:[],investTx:[],investSeq:1,goals:[],allocations:[],settings:{userName:'Pengguna',usdRate:16200,budgetMonth:now,priceUpdatedAt:null,fxUpdatedAt:null}};
 }
 /* ================= STATE ================= */
 const KEY='arusku_finance_v3';
@@ -127,6 +127,8 @@ save();
 Object.defineProperty(window,'state',{get:()=>state,set:v=>{state=v},configurable:true});
 if(!Array.isArray(state.dividends))state.dividends=[];
 if(!Array.isArray(state.liquidations))state.liquidations=[];
+if(!Array.isArray(state.goals))state.goals=[];
+if(!Array.isArray(state.allocations))state.allocations=[];
 if(!state.settings.divCurrency)state.settings.divCurrency='USD';
 const catById=id=>state.categories.find(c=>c.id===id);
 const accById=id=>state.accounts.find(a=>a.id===id);
@@ -163,6 +165,7 @@ const NAV=[
  ['budgets','Anggaran','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>','Atur limit bulanan per kategori pengeluaran'],
  ['investments','Investasi','<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>','Saham IDX & AS, pasar uang, kripto, emas, SBN'],
  ['dividends','Dividen','<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>','Tracker dividen saham IDX & AS — USD atau Rupiah'],
+ ['goals','Goal Investasi','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>','Tagging fungsi investasi per tujuan (dana darurat, pensiun, dll.)'],
  ['report','Laporan PDF','<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>','Buat PDF ringkasan net worth untuk financial planner'],
  ['categories','Kategori','<path d="M20.6 13.4L11 3H4v7l9.6 10.4a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/>','Kelola kategori pemasukan & pengeluaran'],
  ['settings','Pengaturan','<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.06-.4.1-.8.1-1.2z"/>','Profil, kurs, ekspor & data Anda'],
@@ -268,6 +271,7 @@ function renderDashboard(){
   const recent=[...state.transactions].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
   $('dashRecent').innerHTML=recent.map(txRowHTML).join('')||'<p class="text-slate-400 text-sm py-4">Belum ada transaksi.</p>';
   renderDashDividends();
+  renderDashGoals();
 }
 function txRowHTML(t){
   const c=catById(t.categoryId);const a=accById(t.accountId);
@@ -396,12 +400,13 @@ function renderInvestments(){
     return `<tr class="hover:bg-slate-50/70">
       <td><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center font-extrabold text-[10px] flex-shrink-0 px-1 text-center">${esc(holdCode(h))}</span><div><div class="font-semibold">${esc(h.name)}</div><div class="text-[12px] text-slate-400">${esc(holdCode(h))} · ${h.currency}${h.priceUpdatedAt?' · Online '+esc(h.priceSource||'')+' '+new Date(h.priceUpdatedAt).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):' · Harga manual'}</div></div></div></td>
       <td><span class="badge" style="background:${(INV_COLORS[h.market]||'#64748B')}18;color:${INV_COLORS[h.market]||'#64748B'}">${esc(h.market)}</span></td>
+      <td>${allocChipsHTML(h)}</td>
       <td class="!text-right whitespace-nowrap">${fmtNum(h.quantity)}</td>
       <td class="!text-right whitespace-nowrap text-slate-600">${h.currency==='USD'?fmtUSD(h.avgPrice):fmtIDR(h.avgPrice)}</td>
       <td class="!text-right whitespace-nowrap font-semibold">${h.currency==='USD'?fmtUSD(h.currentPrice):fmtIDR(h.currentPrice)}</td>
       <td class="!text-right whitespace-nowrap font-bold">${fmtIDR(val)}</td>
       <td class="!text-right whitespace-nowrap"><div class="font-bold ${p>=0?'text-emerald-600':'text-rose-600'}">${p>=0?'+':'−'}${fmtShort(Math.abs(p))}</div><div class="text-[11px] font-semibold ${p>=0?'text-emerald-500':'text-rose-500'}">${p>=0?'+':''}${pp.toFixed(1)}%</div></td>
-      <td class="!text-right whitespace-nowrap"><button onclick="openDividend(null,'${h.id}')" class="text-[12px] font-bold text-violet-700 hover:underline mr-2">＋Dividen</button><button onclick="openLiquidation(null,'${h.id}')" class="text-[12px] font-bold text-emerald-700 hover:underline mr-2">Cairkan</button><button onclick="openBuyMore('${h.id}')" class="text-[12px] font-bold text-teal-700 hover:underline mr-2">＋Beli</button><button onclick="openHoldingMeta('${h.id}')" class="text-[12px] font-bold text-slate-500 hover:underline mr-2">Ubah</button><button onclick="deleteHolding('${h.id}')" class="text-[12px] font-bold text-rose-600 hover:underline">Hapus</button></td>
+      <td class="!text-right whitespace-nowrap"><button onclick="openAllocation('${h.id}')" class="text-[12px] font-bold text-teal-700 hover:underline mr-2">Goal</button><button onclick="openDividend(null,'${h.id}')" class="text-[12px] font-bold text-violet-700 hover:underline mr-2">＋Dividen</button><button onclick="openLiquidation(null,'${h.id}')" class="text-[12px] font-bold text-emerald-700 hover:underline mr-2">Cairkan</button><button onclick="openBuyMore('${h.id}')" class="text-[12px] font-bold text-teal-700 hover:underline mr-2">＋Beli</button><button onclick="openHoldingMeta('${h.id}')" class="text-[12px] font-bold text-slate-500 hover:underline mr-2">Ubah</button><button onclick="deleteHolding('${h.id}')" class="text-[12px] font-bold text-rose-600 hover:underline">Hapus</button></td>
     </tr>`}).join('');
   $('invEmpty').classList.toggle('hidden',list.length>0);
   // per-class allocation
@@ -444,6 +449,7 @@ function renderAll(){
   else if(currentPage==='budgets')renderBudgets();
   else if(currentPage==='investments')renderInvestments();
   else if(currentPage==='dividends')renderDividends();
+  else if(currentPage==='goals')renderGoals();
   else if(currentPage==='report')renderReport();
   else if(currentPage==='categories')renderCategories();
   else if(currentPage==='settings')renderSettings();
@@ -729,6 +735,7 @@ function saveLiquidation(e){
     }
   }
   adjHoldingLiq(rec,1);
+  scaleAllocations(rec.holdingId,targetBefore?targetBefore.quantity:0,holdById(rec.holdingId)?holdById(rec.holdingId).quantity:0);
   state.investTx.push({id:uid(),seq:nextSeq(),holdingId:rec.holdingId,ticker:rec.ticker,name:rec.name,market:rec.market,currency:rec.currency,type:'sell',qty:rec.quantity,price:rec.salePrice,fee:rec.fee||0,date:rec.date,note:rec.note||'Pencairan',txId:rec.txId,accountId:rec.accountId,liquidationId:rec.id});
   if(editingLiq)state.liquidations=state.liquidations.map(x=>x.id===editingLiq?rec:x);else state.liquidations.unshift(rec);
   save();closeModals();renderAll();
@@ -770,7 +777,7 @@ function recomputeHolding(hid){
     else if(t.type==='sell'){const avg=qty>0?cost/qty:0;qty-=t.qty;cost-=avg*t.qty;if(qty<=1e-9){qty=0;cost=0}}
   });
   qty=rQty(Math.max(0,qty));
-  if(qty<=0){state.holdings=state.holdings.filter(x=>x.id!==hid);return null}
+  if(qty<=0){state.allocations=state.allocations.filter(a=>a.holdingId!==hid);state.holdings=state.holdings.filter(x=>x.id!==hid);return null}
   hh.quantity=qty;hh.avgPrice=cost/qty;return hh;
 }
 function renderInvestTx(){
@@ -1084,10 +1091,214 @@ async function generatePDF(){
 }
 
 
+/* ================= INVESTMENT GOALS (GOAL-BASED TRACKING) ================= */
+function goalById(id){return state.goals.find(g=>g.id===id)}
+function allocatedQty(hid){return state.allocations.filter(a=>a.holdingId===hid).reduce((s,a)=>s+a.qty,0)}
+function goalValueIDR(goalId){
+  let val=0,cost=0;
+  state.allocations.filter(a=>a.goalId===goalId).forEach(a=>{
+    const h=holdById(a.holdingId);if(!h)return;
+    const conv=h.currency==='USD'?rate():1;
+    val+=a.qty*h.currentPrice*conv;cost+=a.qty*h.avgPrice*conv;
+  });
+  return {valueIDR:val,costIDR:cost};
+}
+function scaleAllocations(hid,qtyBefore,qtyAfter){
+  let allocs=state.allocations.filter(a=>a.holdingId===hid);
+  if(!allocs.length)return;
+  if(qtyAfter<=0){state.allocations=state.allocations.filter(a=>a.holdingId!==hid);return}
+  const totalBefore=allocs.reduce((s,a)=>s+a.qty,0);
+  if(totalBefore<=0)return;
+  const targetTotal=Math.min(totalBefore,qtyAfter);
+  const factor=targetTotal/totalBefore;
+  allocs.forEach(a=>a.qty=rQty(a.qty*factor));
+  const drift=rQty(targetTotal-allocs.reduce((s,a)=>s+a.qty,0));
+  if(drift!==0){const big=allocs.reduce((m,a)=>a.qty>m.qty?a:m,allocs[0]);big.qty=rQty(Math.max(0,big.qty+drift))}
+  state.allocations=state.allocations.filter(a=>a.holdingId!==hid||a.qty>1e-9);
+}
+function allocChipsHTML(h){
+  const allocs=state.allocations.filter(a=>a.holdingId===h.id);
+  const aq=allocs.reduce((s,a)=>s+a.qty,0);
+  const chips=allocs.map(a=>{const g=goalById(a.goalId);if(!g)return'';return '<span class="badge mb-1 inline-block" style="background:'+g.color+'18;color:'+g.color+'">'+esc(g.name)+' · '+fmtNum(a.qty)+'</span>'}).join('<br>');
+  const rem=rQty(h.quantity-aq);
+  const remChip=rem>1e-9?'<span class="badge inline-block" style="background:#FEF3C7;color:#92400E">belum dialokasi '+fmtNum(rem)+'</span>':'';
+  return (chips||'<span class="text-slate-300 text-xs">—</span>')+(chips&&remChip?'<br>':'')+remChip;
+}
+function renderDashGoals(){
+  const el=$('dashGoals');if(!el)return;
+  if(!state.goals.length){el.innerHTML='<div class="text-center py-3 text-slate-400 text-sm">Belum ada goal investasi. <button class="text-teal-700 font-bold hover:underline" onclick="openGoal()">Buat goal pertama</button> — mis. Dana Darurat dari gabungan saham + RDPU.</div>';return}
+  const rows=state.goals.map(g=>{const v=goalValueIDR(g.id);return {g,...v,pct:g.targetIDR?v.valueIDR/g.targetIDR*100:0}}).sort((a,b)=>b.pct-a.pct);
+  el.innerHTML='<div class="space-y-4">'+rows.slice(0,4).map(r=>`
+    <div><div class="flex justify-between text-[13px] mb-1.5"><span class="font-semibold flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${r.g.color}"></span>${esc(r.g.name)}</span><span class="text-slate-500">${fmtShort(r.valueIDR)} <span class="text-slate-300">/ ${r.g.targetIDR?fmtShort(r.g.targetIDR):'target bebas'}</span> · <b>${r.g.targetIDR?r.pct.toFixed(1):'-'}%</b></span></div>
+    <div class="prog"><div style="width:${Math.min(100,r.pct)}%;background:${r.g.color}"></div></div></div>`).join('')+'</div>';
+}
+function renderGoals(){
+  const t=totals();
+  let allocVal=0,unallocVal=0;
+  state.holdings.forEach(h=>{
+    const conv=h.currency==='USD'?rate():1;
+    const aq=Math.min(allocatedQty(h.id),h.quantity);
+    allocVal+=aq*h.currentPrice*conv;
+    unallocVal+=Math.max(0,h.quantity-aq)*h.currentPrice*conv;
+  });
+  const totalTarget=state.goals.reduce((s,g)=>s+(g.targetIDR||0),0);
+  const card=(l,v,sub,c)=>`<div class="card p-5"><div class="text-[11px] font-bold" style="color:${c}">${l}</div><div class="font-display font-extrabold text-xl lg:text-2xl mt-1">${v}</div><div class="text-[12px] text-slate-400 mt-0.5">${sub}</div></div>`;
+  $('goalSummary').innerHTML=
+    card('TOTAL TERALOKASI KE GOAL',fmtShort(allocVal),state.goals.length+' goal aktif','#0F766E')+
+    card('BELUM DIALOKASIKAN',fmtShort(unallocVal),state.holdings.filter(h=>allocatedQty(h.id)<h.quantity-1e-9).length+' investasi belum penuh ter-tag','#D97706')+
+    card('TOTAL TARGET SEMUA GOAL',fmtShort(totalTarget),'akumulasi target (Rp)','#334155')+
+    card('PROGRESS TOTAL',totalTarget?Math.min(100,allocVal/totalTarget*100).toFixed(1)+'%':'-','dari total target goal','#7C3AED');
+  $('goalGrid').innerHTML=state.goals.map(g=>{
+    const v=goalValueIDR(g.id);
+    const pct=g.targetIDR?v.valueIDR/g.targetIDR*100:0;
+    const sisa=Math.max(0,(g.targetIDR||0)-v.valueIDR);
+    const pl=v.valueIDR-v.costIDR;
+    let dl='';
+    if(g.deadline){
+      const days=Math.round((new Date(g.deadline+'T00:00:00')-new Date(todayISO()+'T00:00:00'))/86400000);
+      const months=Math.max(0,Math.round(days/30.44));
+      dl=days<0?'<span class="badge bg-rose-50 text-rose-700">DEADLINE LEWAT</span>':'<span class="badge bg-slate-100 text-slate-600">'+fmtDate(g.deadline)+' · ±'+months+' bulan lagi</span>';
+    }
+    const items=state.allocations.filter(a=>a.goalId===g.id).map(a=>{
+      const h=holdById(a.holdingId);if(!h)return'';
+      const conv=h.currency==='USD'?rate():1;
+      return `<div class="flex items-center gap-2.5 py-1.5">
+        <span class="w-8 h-8 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center font-extrabold text-[9px] flex-shrink-0 px-1 text-center">${esc(holdCode(h))}</span>
+        <div class="flex-1 min-w-0"><div class="font-semibold text-[12px] truncate">${esc(h.name)}</div><div class="text-[11px] text-slate-400">${fmtNum(a.qty)} ${esc(h.market||'')} · @ ${fmtNative(h.currentPrice,h.currency)}</div></div>
+        <div class="font-bold text-[12px]">${fmtShort(a.qty*h.currentPrice*conv)}</div></div>`;
+    }).join('');
+    return `<div class="card overflow-hidden">
+      <div class="h-1.5" style="background:${g.color}"></div>
+      <div class="p-5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0"><span class="w-3.5 h-3.5 rounded-full flex-shrink-0" style="background:${g.color}"></span><h3 class="font-display font-extrabold truncate">${esc(g.name)}</h3></div>
+          <div class="flex gap-1 flex-shrink-0"><button onclick="openGoal('${g.id}')" class="text-[11px] font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-lg px-2.5 py-1">Ubah</button><button onclick="deleteGoal('${g.id}')" class="text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg px-2.5 py-1">Hapus</button></div>
+        </div>
+        ${g.note?'<p class="text-[12px] text-slate-400 mt-1">'+esc(g.note)+'</p>':''}
+        <div class="flex items-end justify-between mt-4"><div><div class="font-display text-2xl font-extrabold">${fmtShort(v.valueIDR)}</div><div class="text-[12px] text-slate-400">dari target ${g.targetIDR?fmtIDR(g.targetIDR):'bebas (tanpa target)'}</div></div>
+        <div class="text-right"><div class="font-display font-extrabold text-lg" style="color:${g.color}">${g.targetIDR?pct.toFixed(1)+'%':'-'}</div><div class="text-[11px] text-slate-400">${g.targetIDR?('kurang '+fmtShort(sisa)):'progres bebas'}</div></div></div>
+        <div class="prog mt-2 !h-2.5"><div style="width:${Math.min(100,pct)}%;background:${g.color}"></div></div>
+        <div class="flex flex-wrap items-center gap-2 mt-3 text-[12px]">
+          <span class="${pl>=0?'text-emerald-600':'text-rose-600'} font-bold">${pl>=0?'+':'-'}${fmtShort(Math.abs(pl))} <span class="text-slate-400 font-semibold">dari biaya ${fmtShort(v.costIDR)}</span></span>
+          ${dl}
+        </div>
+        <div class="border-t border-slate-100 mt-3 pt-2">${items||'<p class="text-[12px] text-slate-400 py-2">Belum ada investasi teralokasi ke goal ini.</p>'}</div>
+        <button onclick="openAllocation(null,'${g.id}')" class="w-full mt-3 text-[12px] font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-xl py-2.5">＋ Alokasikan Investasi ke Goal Ini</button>
+      </div>
+    </div>`;
+  }).join('')||`<div class="card p-10 text-center text-slate-400 md:col-span-2 xl:col-span-3">
+      <div class="font-semibold text-slate-600 mb-1">Belum ada goal investasi</div>
+      <p class="text-sm mb-4">Mulai dari preset atau buat goal sendiri — satu investasi bisa dibagi ke beberapa goal.</p>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button class="chip" onclick="quickAddGoal('Dana Darurat')">＋ Dana Darurat (target awal ±6× pengeluaran bulanan)</button>
+        <button class="chip" onclick="quickAddGoal('Pensiun')">＋ Pensiun</button>
+        <button class="chip" onclick="quickAddGoal('Pendidikan')">＋ Pendidikan</button>
+      </div></div>`;
+  const unallocRows=state.holdings.filter(h=>allocatedQty(h.id)<h.quantity-1e-9).map(h=>{
+    const rem=rQty(h.quantity-allocatedQty(h.id));
+    const conv=h.currency==='USD'?rate():1;
+    return `<div class="flex items-center gap-3 border border-slate-100 rounded-2xl px-4 py-3">
+      <span class="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center font-extrabold text-[10px] flex-shrink-0 px-1 text-center">${esc(holdCode(h))}</span>
+      <div class="flex-1 min-w-0"><div class="font-semibold text-[14px] truncate">${esc(h.name)}</div><div class="text-[12px] text-slate-400">${esc(h.ticker||h.market)} · dimiliki ${fmtNum(h.quantity)} · teralokasi ${fmtNum(allocatedQty(h.id))} · sisa ${fmtNum(rem)} (${fmtShort(rem*h.currentPrice*conv)})</div></div>
+      <button onclick="openAllocation('${h.id}')" class="text-[12px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-lg px-3 py-1.5 flex-shrink-0">Atur Goal</button>
+    </div>`;
+  }).join('');
+  $('goalUnallocated').innerHTML=unallocRows?('<div class="space-y-2">'+unallocRows+'</div>'):'<p class="text-slate-400 text-sm">Semua investasi sudah teralokasi penuh ke goal. Kerja bagus.</p>';
+}
+function openGoal(id){
+  editingGoal=id||null;
+  $('goalModalTitle').textContent=id?'Ubah Goal':'Tambah Goal Investasi';
+  $('goalName').value='';$('goalTarget').value='';$('goalDeadline').value='';$('goalColor').value='#0F766E';$('goalNote').value='';
+  if(id){const g=goalById(id);if(!g)return;$('goalName').value=g.name;$('goalTarget').value=g.targetIDR||'';$('goalDeadline').value=g.deadline||'';$('goalColor').value=g.color||'#0F766E';$('goalNote').value=g.note||''}
+  showModal('formGoal');
+}
+function saveGoal(e){
+  e.preventDefault();
+  const name=$('goalName').value.trim();
+  if(!name){toast('Nama goal wajib diisi.',false);return false}
+  const data={name,targetIDR:Number($('goalTarget').value)||0,deadline:$('goalDeadline').value||null,color:$('goalColor').value||'#0F766E',note:$('goalNote').value.trim()};
+  if(editingGoal){state.goals=state.goals.map(g=>g.id===editingGoal?{...g,...data}:g)}
+  else state.goals.unshift({id:uid(),...data});
+  save();closeModals();renderAll();toast('Goal <b>'+esc(name)+'</b> tersimpan.');return false;
+}
+function deleteGoal(id){
+  const g=goalById(id);if(!g)return;
+  const n=state.allocations.filter(a=>a.goalId===id).length;
+  if(!confirm('Hapus goal "'+g.name+'"?\n'+(n?n+' alokasi investasi akan menjadi belum teralokasi (investasinya tidak ikut terhapus).':'Goal ini belum punya alokasi.')))return;
+  state.goals=state.goals.filter(x=>x.id!==id);
+  state.allocations=state.allocations.filter(a=>a.goalId!==id);
+  save();renderAll();toast('Goal '+esc(g.name)+' dihapus. Alokasinya menjadi belum teralokasi.');
+}
+function quickAddGoal(name){
+  if(state.goals.some(g=>normName(g.name)===normName(name))){toast('Goal '+esc(name)+' sudah ada.',false);return}
+  let target=0;
+  if(name==='Dana Darurat'){
+    let tot=0;
+    for(let i=0;i<3;i++){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');tot+=monthSums(k).expense}
+    target=Math.round(tot/3*6);
+  }
+  const colors={'Dana Darurat':'#0F766E','Pensiun':'#7C3AED','Pendidikan':'#2563EB'};
+  state.goals.unshift({id:uid(),name,targetIDR:target,deadline:null,color:colors[name]||'#0F766E',note:''});
+  save();renderAll();
+  toast('Goal <b>'+esc(name)+'</b> dibuat'+(target?' dengan target awal '+fmtIDR(target)+' (±6× pengeluaran bulanan) — ubah target/deadline lewat Ubah.':'. Atur targetnya lewat Ubah.'));
+}
+function loadAllocRows(){
+  const hid=$('allocHolding').value;const h=holdById(hid);
+  const wrap=$('allocGoalRows');if(!wrap)return;
+  if(!h){if($('allocInfo'))$('allocInfo').textContent='';wrap.innerHTML='<p class="text-slate-400 text-sm">Belum ada investasi.</p>';return}
+  if($('allocInfo'))$('allocInfo').innerHTML='<b>'+esc(holdCode(h))+'</b> — '+esc(h.name)+' · Dimiliki: <b>'+fmtNum(h.quantity)+'</b> · Rata-rata: '+fmtNative(h.avgPrice,h.currency)+' · Harga kini: '+fmtNative(h.currentPrice,h.currency);
+  wrap.innerHTML=state.goals.length?state.goals.map(g=>{
+    const cur=(state.allocations.find(a=>a.holdingId===hid&&a.goalId===g.id)||{}).qty||0;
+    return '<div class="flex items-center gap-3 border border-slate-100 rounded-2xl px-4 py-3">'
+      +'<span class="w-3 h-3 rounded-full flex-shrink-0" style="background:'+g.color+'"></span>'
+      +'<div class="flex-1 min-w-0"><div class="font-semibold text-[13px] truncate">'+esc(g.name)+'</div><div class="text-[11px] text-slate-400">target '+(g.targetIDR?fmtIDR(g.targetIDR):'bebas')+'</div></div>'
+      +'<input type="number" step="any" min="0" data-alloc-goal="'+g.id+'" value="'+(cur||'')+'" placeholder="0" class="input !w-[130px]" oninput="recalcAllocPreview()">'
+      +'<span class="text-[11px] text-slate-400 flex-shrink-0">lembar/unit</span></div>';
+  }).join(''):'<p class="text-slate-400 text-sm">Belum ada goal. Buat dulu lewat menu Goal Investasi.</p>';
+  recalcAllocPreview();
+}
+function recalcAllocPreview(){
+  const h=holdById($('allocHolding')?$('allocHolding').value:'');if(!h)return;
+  let sum=0;document.querySelectorAll('[data-alloc-goal]').forEach(inp=>{sum+=Number(inp.value)||0});
+  const rem=rQty(h.quantity-sum);
+  const el=$('allocPreview');if(!el)return;
+  el.innerHTML='Total dialokasikan: <b>'+fmtNum(rQty(sum))+'</b> dari '+fmtNum(h.quantity)+' dimiliki · '
+    +(rem<-1e-9?'<span class="text-rose-600"><b>Melebihi kepemilikan sebesar '+fmtNum(rQty(-rem))+'</b></span>':'Belum dialokasikan: <b>'+fmtNum(Math.max(0,rem))+'</b>');
+}
+function openAllocation(holdingId,goalId){
+  if(!state.holdings.length){toast('Belum ada investasi. Tambahkan investasi dulu di halaman Investasi.',false);return}
+  if(!state.goals.length){toast('Buat goal dulu sebelum mengalokasikan investasi.',false);go('goals');openGoal();return}
+  $('allocModalTitle').textContent='Atur Alokasi Goal';
+  $('allocHolding').innerHTML=state.holdings.map(h=>`<option value="${h.id}">${esc(holdCode(h))} — ${esc(h.name)} (${h.currency}) · milik ${fmtNum(h.quantity)}</option>`).join('');
+  if(holdingId&&holdById(holdingId))$('allocHolding').value=holdingId;
+  loadAllocRows();
+  showModal('formAllocation');
+}
+function saveAllocation(e){
+  e.preventDefault();
+  const h=holdById($('allocHolding').value);if(!h)return false;
+  const entries=[];let sum=0;
+  document.querySelectorAll('[data-alloc-goal]').forEach(inp=>{
+    const q=Number(inp.value)||0;
+    if(q<0)return;
+    sum+=q;entries.push({goalId:inp.dataset.allocGoal,qty:q});
+  });
+  if(sum>h.quantity+1e-9){toast('Total alokasi ('+fmtNum(rQty(sum))+') melebihi jumlah dimiliki ('+fmtNum(h.quantity)+' '+holdCode(h)+'). Kurangi dulu.',false);return false}
+  entries.forEach(en=>{
+    const ex=state.allocations.find(a=>a.holdingId===h.id&&a.goalId===en.goalId);
+    if(en.qty>1e-9){if(ex)ex.qty=en.qty;else state.allocations.push({id:uid(),holdingId:h.id,goalId:en.goalId,qty:en.qty})}
+    else if(ex)state.allocations=state.allocations.filter(a=>a.id!==ex.id);
+  });
+  save();closeModals();renderAll();
+  toast('Alokasi goal '+esc(holdCode(h))+' tersimpan: '+fmtNum(rQty(sum))+' dari '+fmtNum(h.quantity)+' teralokasi.');
+  return false;
+}
+
+
 /* ================= MODALS ================= */
-let editingTx=null,editingAcc=null,editingHold=null,editingCat=null,editingDiv=null,editingLiq=null,holdingMode='new',editingInvTx=null,txFormType='expense',selectedProvider=0;
+let editingTx=null,editingAcc=null,editingHold=null,editingCat=null,editingDiv=null,editingLiq=null,holdingMode='new',editingInvTx=null,editingGoal=null,txFormType='expense',selectedProvider=0;
 function showModal(paneId){document.querySelectorAll('.modal-pane').forEach(p=>p.classList.add('hidden'));$(paneId).classList.remove('hidden');$('modalWrap').classList.remove('hidden');$('modalWrap').classList.add('flex')}
-function closeModals(){$('modalWrap').classList.add('hidden');$('modalWrap').classList.remove('flex');editingTx=null;editingAcc=null;editingHold=null;editingDiv=null;editingLiq=null;editingInvTx=null}
+function closeModals(){$('modalWrap').classList.add('hidden');$('modalWrap').classList.remove('flex');editingTx=null;editingAcc=null;editingHold=null;editingDiv=null;editingLiq=null;editingInvTx=null;editingGoal=null}
 function setTxType(type){
   txFormType=type;
   document.querySelectorAll('.tx-type-btn').forEach(b=>{
@@ -1299,6 +1510,7 @@ function deleteHolding(id){
   txIds.forEach(tid=>{const tx=state.transactions.find(t=>t.id===tid);if(tx){applyTx(tx,-1);state.transactions=state.transactions.filter(t=>t.id!==tid)}});
   state.investTx=state.investTx.filter(t=>t.holdingId!==id);
   state.liquidations=state.liquidations.filter(l=>l.holdingId!==id);
+  state.allocations=state.allocations.filter(a=>a.holdingId!==id);
   state.holdings=state.holdings.filter(x=>x.id!==id);
   save();renderAll();toast('Posisi '+holdCode(hh)+' dan riwayat transaksinya dihapus.');
 }
@@ -1496,6 +1708,8 @@ if(location.protocol.startsWith('http')){
       state=_srvSt;
       if(!Array.isArray(state.dividends))state.dividends=[];
       if(!Array.isArray(state.liquidations))state.liquidations=[];
+      if(!Array.isArray(state.goals))state.goals=[];
+      if(!Array.isArray(state.allocations))state.allocations=[];
       if(!state.settings)state.settings={userName:'Pengguna',usdRate:16200,budgetMonth:monthKey(),divCurrency:'USD'};
       if(!state.settings.divCurrency)state.settings.divCurrency='USD';
       migrateInvestments();
@@ -1505,4 +1719,6 @@ if(location.protocol.startsWith('http')){
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModals()});
 Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,deleteBudget,deleteCategory,deleteDividend,deleteHolding,deleteInvestTxBuy,deleteLiquidation,deleteTx,editCategory,exportCSV,exportJSON,go,importCSV,importJSON,onDivAssetChange,onLiqHoldingChange,openAccount,openBudget,openBuyMore,openDividend,openHoldingMeta,openHoldingNew,openInvestTxEdit,openLiquidation,openTx,recalcDivPreview,recalcInvTxPreview,recalcLiqPreview,refreshFXBtn,renderTransactions,resetData,saveSettings,setDivCurrency,setLiqAllQty,setTxType,suggestHolding,updatePrices,wipeData});
-Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF});
+Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
+
+Object.assign(window,{save,renderBudgets,renderInvestments});
