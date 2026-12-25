@@ -574,6 +574,11 @@ onMounted(async () => { await import('./legacy.js'); });
       <div class="space-y-4">
         <div><label class="label">Investasi</label><select id="allocHolding" class="input" onchange="loadAllocRows()"></select>
         <div id="allocInfo" class="text-[12px] text-slate-500 mt-2"></div></div>
+        <div class="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3">
+          <span class="text-[12px] font-semibold text-slate-500">Alokasikan semua sisa ke:</span>
+          <select id="allocAllGoal" class="input !w-[190px]"></select>
+          <button type="button" class="btn-ghost text-[12px] !py-2" onclick="allocAllToGoal()">Semua → Goal Ini</button>
+        </div>
         <div id="allocGoalRows" class="space-y-2"></div>
         <div id="allocPreview" class="rounded-2xl bg-teal-50 border border-teal-100 px-4 py-3 text-[13px] text-slate-600"></div>
         <p class="text-[12px] text-slate-400">Isi jumlah (lembar/unit/gram) per goal. Kosong/0 = tidak dialokasikan. Sisa yang belum diisi tetap “belum teralokasi”.</p>

@@ -1252,7 +1252,8 @@ function loadAllocRows(){
     return '<div class="flex items-center gap-3 border border-slate-100 rounded-2xl px-4 py-3">'
       +'<span class="w-3 h-3 rounded-full flex-shrink-0" style="background:'+g.color+'"></span>'
       +'<div class="flex-1 min-w-0"><div class="font-semibold text-[13px] truncate">'+esc(g.name)+'</div><div class="text-[11px] text-slate-400">target '+(g.targetIDR?fmtIDR(g.targetIDR):'bebas')+'</div></div>'
-      +'<input type="number" step="any" min="0" data-alloc-goal="'+g.id+'" value="'+(cur||'')+'" placeholder="0" class="input !w-[130px]" oninput="recalcAllocPreview()">'
+      +'<input type="number" step="any" min="0" data-alloc-goal="'+g.id+'" value="'+(cur||'')+'" placeholder="0" class="input !w-[120px]" oninput="recalcAllocPreview()">'
+      +'<button type="button" title="Alokasikan semua sisa ke goal ini" onclick="allocMaxToGoal(\''+g.id+'\')" class="text-[11px] font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-lg px-2.5 py-2 flex-shrink-0">Max</button>'
       +'<span class="text-[11px] text-slate-400 flex-shrink-0">lembar/unit</span></div>';
   }).join(''):'<p class="text-slate-400 text-sm">Belum ada goal. Buat dulu lewat menu Goal Investasi.</p>';
   recalcAllocPreview();
@@ -1265,11 +1266,31 @@ function recalcAllocPreview(){
   el.innerHTML='Total dialokasikan: <b>'+fmtNum(rQty(sum))+'</b> dari '+fmtNum(h.quantity)+' dimiliki · '
     +(rem<-1e-9?'<span class="text-rose-600"><b>Melebihi kepemilikan sebesar '+fmtNum(rQty(-rem))+'</b></span>':'Belum dialokasikan: <b>'+fmtNum(Math.max(0,rem))+'</b>');
 }
+function allocRemaining(excludeGoalId){
+  const h=holdById($('allocHolding').value);if(!h)return 0;
+  let others=0;
+  document.querySelectorAll('[data-alloc-goal]').forEach(inp=>{if(inp.dataset.allocGoal!==excludeGoalId)others+=Number(inp.value)||0});
+  return Math.max(0,rQty(h.quantity-others));
+}
+function allocMaxToGoal(goalId){
+  const inp=document.querySelector('[data-alloc-goal="'+goalId+'"]');if(!inp)return;
+  inp.value=allocRemaining(goalId);
+  recalcAllocPreview();
+}
+function allocAllToGoal(){
+  const gid=$('allocAllGoal').value;
+  if(!gid){toast('Pilih goal tujuan dulu.',false);return}
+  allocMaxToGoal(gid);
+  const g=goalById(gid);
+  toast('Semua sisa dialokasikan ke <b>'+esc(g?g.name:'goal ini')+'</b> — klik Simpan untuk menerapkan.');
+}
 function openAllocation(holdingId,goalId){
   if(!state.holdings.length){toast('Belum ada investasi. Tambahkan investasi dulu di halaman Investasi.',false);return}
   if(!state.goals.length){toast('Buat goal dulu sebelum mengalokasikan investasi.',false);go('goals');openGoal();return}
   $('allocModalTitle').textContent='Atur Alokasi Goal';
   $('allocHolding').innerHTML=state.holdings.map(h=>`<option value="${h.id}">${esc(holdCode(h))} — ${esc(h.name)} (${h.currency}) · milik ${fmtNum(h.quantity)}</option>`).join('');
+  $('allocAllGoal').innerHTML=state.goals.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  if(goalId&&goalById(goalId))$('allocAllGoal').value=goalId;
   if(holdingId&&holdById(holdingId))$('allocHolding').value=holdingId;
   loadAllocRows();
   showModal('formAllocation');
@@ -1721,4 +1742,4 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModals()});
 Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,deleteBudget,deleteCategory,deleteDividend,deleteHolding,deleteInvestTxBuy,deleteLiquidation,deleteTx,editCategory,exportCSV,exportJSON,go,importCSV,importJSON,onDivAssetChange,onLiqHoldingChange,openAccount,openBudget,openBuyMore,openDividend,openHoldingMeta,openHoldingNew,openInvestTxEdit,openLiquidation,openTx,recalcDivPreview,recalcInvTxPreview,recalcLiqPreview,refreshFXBtn,renderTransactions,resetData,saveSettings,setDivCurrency,setLiqAllQty,setTxType,suggestHolding,updatePrices,wipeData});
 Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
 
-Object.assign(window,{save,renderBudgets,renderInvestments});
+Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal});
