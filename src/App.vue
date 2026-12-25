@@ -10,7 +10,35 @@ onMounted(async () => { await import('./legacy.js'); });
 </script>
 
 <template>
-<div id="layout" class="flex min-h-screen">
+<div id="authScreen" class="fixed inset-0 z-[70] bg-[#0A1120] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-[400px] my-8">
+      <div class="flex items-center justify-center gap-3 mb-5">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center font-black text-xl text-white shadow-lg shadow-teal-500/30">A</div>
+        <div><div class="font-display font-extrabold text-xl text-white leading-none">ArusKu</div><div class="text-[12px] text-slate-400 mt-1">Finance &amp; Net Worth OS</div></div>
+      </div>
+      <div class="bg-white rounded-3xl shadow-2xl p-7">
+        <div class="grid grid-cols-2 gap-1 bg-slate-100 rounded-full p-1 mb-5">
+          <button type="button" id="authTabLogin" onclick="switchAuthTab('login')" class="py-2 rounded-full text-[13px] font-bold bg-[#0F172A] text-white">Masuk</button>
+          <button type="button" id="authTabRegister" onclick="switchAuthTab('register')" class="py-2 rounded-full text-[13px] font-bold text-slate-500">Daftar Baru</button>
+        </div>
+        <div id="authError" class="hidden mb-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[13px] font-semibold px-4 py-3"></div>
+        <form id="loginForm" onsubmit="return doLogin(event)" class="space-y-4">
+          <div><label class="label" for="loginUser">Username</label><input id="loginUser" class="input" autocomplete="username" required placeholder="mis. ronank"></div>
+          <div><label class="label" for="loginPass">Password</label><input id="loginPass" type="password" class="input" autocomplete="current-password" required placeholder="••••••••"></div>
+          <button class="btn-primary w-full !py-3">Masuk</button>
+        </form>
+        <form id="registerForm" onsubmit="return doRegister(event)" class="space-y-4 hidden">
+          <div><label class="label" for="regUser">Username Baru</label><input id="regUser" class="input" autocomplete="username" required placeholder="min. 3 karakter"></div>
+          <div><label class="label" for="regPass">Password</label><input id="regPass" type="password" class="input" autocomplete="new-password" required placeholder="min. 8 karakter"></div>
+          <div><label class="label" for="regPass2">Ulangi Password</label><input id="regPass2" type="password" class="input" autocomplete="new-password" required></div>
+          <button class="btn-primary w-full !py-3">Buat Akun Baru</button>
+          <p class="text-[12px] text-slate-400 text-center">Pengguna baru mulai dengan data kosong yang terpisah penuh.</p>
+        </form>
+        <p class="text-[11px] text-slate-400 mt-5 text-center">Data tiap pengguna terpisah &amp; tersimpan di server lokal ini (SQLite).</p>
+      </div>
+    </div>
+  </div>
+  <div id="layout" class="flex min-h-screen" style="display:none">
 
   <!-- ============ SIDEBAR ============ -->
   <aside id="sidebar" class="w-[260px] flex-shrink-0 bg-[#0A1120] text-white flex flex-col sticky top-0 h-screen z-40">
@@ -36,6 +64,10 @@ onMounted(async () => { await import('./legacy.js'); });
           <div id="sideUserName" class="text-sm font-semibold truncate">Pengguna</div>
           <div class="text-[11px] text-slate-500">Akun Personal · IDR</div>
         </div>
+      </div>
+      <div class="flex items-center gap-2 mt-3 px-1">
+        <span id="authUserLabel" class="text-[12px] text-slate-400 truncate"></span>
+        <button onclick="doLogout()" class="text-[12px] font-bold text-rose-300 hover:text-rose-200 ml-auto flex-shrink-0">Keluar</button>
       </div>
     </div>
   </aside>
@@ -584,6 +616,23 @@ onMounted(async () => { await import('./legacy.js'); });
         <p class="text-[12px] text-slate-400">Isi jumlah (lembar/unit/gram) per goal. Kosong/0 = tidak dialokasikan. Sisa yang belum diisi tetap “belum teralokasi”.</p>
       </div>
       <div class="flex gap-3 mt-7"><button type="button" onclick="closeModals()" class="btn-ghost flex-1">Batal</button><button class="btn-primary flex-1">Simpan Alokasi</button></div>
+    </form>
+
+    <!-- Change password -->
+    <form id="formChangePass" class="modal-pane p-6 lg:p-8 hidden" onsubmit="return saveChangePassword(event)">
+      <div class="flex justify-between items-center mb-5"><h3 class="font-display font-extrabold text-xl">Ganti Password</h3><button type="button" onclick="closeModals()" class="text-2xl text-slate-400 hover:text-slate-700 leading-none">×</button></div>
+      <div id="pwForceNote" class="hidden rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-[13px] text-amber-800 mb-4">Ini login pertama Anda dengan password sementara — wajib mengganti password sebelum melanjutkan. File password awal akan terhapus otomatis.</div>
+      <div id="pwError" class="hidden mb-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[13px] font-semibold px-4 py-3"></div>
+      <div class="space-y-4">
+        <div><label class="label">Password Saat Ini</label><input id="pwCurrent" type="password" class="input" autocomplete="current-password" required></div>
+        <div><label class="label">Password Baru (min. 8 karakter)</label><input id="pwNew" type="password" class="input" autocomplete="new-password" required></div>
+        <div><label class="label">Ulangi Password Baru</label><input id="pwNew2" type="password" class="input" autocomplete="new-password" required></div>
+      </div>
+      <div class="flex gap-3 mt-7">
+        <button type="button" id="pwCancelBtn" onclick="closeModals()" class="btn-ghost flex-1">Batal</button>
+        <button type="button" onclick="doLogout()" class="btn-ghost flex-1 !text-rose-600">Keluar</button>
+        <button class="btn-primary flex-1">Simpan Password</button>
+      </div>
     </form>
 
     <!-- Dividend -->

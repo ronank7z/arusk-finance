@@ -122,7 +122,7 @@ let state;
 try{const _raw=localStorage.getItem(KEY);state=_raw?JSON.parse(_raw):freshState()}catch(e){state=freshState()}
 if(!state||typeof state!=='object'||Array.isArray(state))state=freshState();
 let _serverMode=false,_saveTimer=null;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){} if(_serverMode){clearTimeout(_saveTimer);_saveTimer=setTimeout(()=>{fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(state)}).catch(()=>{})},150)}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){} if(_serverMode){clearTimeout(_saveTimer);_saveTimer=setTimeout(()=>{fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(state)}).catch(()=>{})},150)}}
 save();
 Object.defineProperty(window,'state',{get:()=>state,set:v=>{state=v},configurable:true});
 if(!Array.isArray(state.dividends))state.dividends=[];
@@ -1316,10 +1316,84 @@ function saveAllocation(e){
 }
 
 
+/* ================= AUTHENTICATION ================= */
+let _currentUser=null,_forcePwChange=false;
+function authShowError(msg){const el=$('authError');if(el){el.textContent=msg;el.classList.remove('hidden')}}
+function switchAuthTab(tab){
+  const isLogin=tab==='login';
+  $('loginForm').classList.toggle('hidden',!isLogin);
+  $('registerForm').classList.toggle('hidden',isLogin);
+  const bL=$('authTabLogin'),bR=$('authTabRegister');
+  if(bL)bL.className='py-2 rounded-full text-[13px] font-bold '+(isLogin?'bg-[#0F172A] text-white':'text-slate-500');
+  if(bR)bR.className='py-2 rounded-full text-[13px] font-bold '+(!isLogin?'bg-[#0F172A] text-white':'text-slate-500');
+  const e=$('authError');if(e)e.classList.add('hidden');
+}
+function updateAuthUI(me){
+  _currentUser=me?me.username:null;
+  const el=$('authUserLabel');if(el)el.textContent=me?('Masuk sebagai '+me.username):'';
+}
+async function doLogin(e){
+  e.preventDefault();
+  const username=$('loginUser').value.trim(),password=$('loginPass').value;
+  try{
+    const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({username,password})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||'Gagal masuk');
+    try{localStorage.removeItem(KEY)}catch(_e){}
+    location.reload();
+  }catch(err){authShowError(err.message||'Gagal masuk')}
+  return false;
+}
+async function doRegister(e){
+  e.preventDefault();
+  const username=$('regUser').value.trim(),password=$('regPass').value,p2=$('regPass2').value;
+  if(password!==p2){authShowError('Password dan konfirmasi tidak sama.');return false}
+  try{
+    const r=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({username,password})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||'Gagal mendaftar');
+    try{localStorage.removeItem(KEY)}catch(_e){}
+    location.reload();
+  }catch(err){authShowError(err.message||'Gagal mendaftar')}
+  return false;
+}
+async function doLogout(){
+  try{await fetch('/api/auth/logout',{method:'POST',credentials:'include'})}catch(_e){}
+  try{localStorage.removeItem(KEY)}catch(_e){}
+  location.reload();
+}
+function openChangePassword(){
+  if($('pwCurrent'))$('pwCurrent').value='';
+  if($('pwNew'))$('pwNew').value='';
+  if($('pwNew2'))$('pwNew2').value='';
+  const pe=$('pwError');if(pe)pe.classList.add('hidden');
+  const note=$('pwForceNote');if(note)note.classList.toggle('hidden',!_forcePwChange);
+  const cancel=$('pwCancelBtn');if(cancel)cancel.style.display=_forcePwChange?'none':'';
+  showModal('formChangePass');
+}
+async function saveChangePassword(e){
+  e.preventDefault();
+  const cur=$('pwCurrent').value,np=$('pwNew').value,np2=$('pwNew2').value;
+  const showErr=m=>{const el=$('pwError');if(el){el.textContent=m;el.classList.remove('hidden')}};
+  if(np!==np2){showErr('Password baru dan konfirmasi tidak sama.');return false}
+  if(np.length<8){showErr('Password baru minimal 8 karakter.');return false}
+  try{
+    const r=await fetch('/api/auth/change-password',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({currentPassword:cur,newPassword:np})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||'Gagal mengganti password');
+    _forcePwChange=false;
+    closeModals();
+    updateAuthUI({username:_currentUser,mustChangePassword:false});
+    toast('Password berhasil diubah.');
+  }catch(err){showErr(err.message||'Gagal mengganti password')}
+  return false;
+}
+
+
 /* ================= MODALS ================= */
 let editingTx=null,editingAcc=null,editingHold=null,editingCat=null,editingDiv=null,editingLiq=null,holdingMode='new',editingInvTx=null,editingGoal=null,txFormType='expense',selectedProvider=0;
 function showModal(paneId){document.querySelectorAll('.modal-pane').forEach(p=>p.classList.add('hidden'));$(paneId).classList.remove('hidden');$('modalWrap').classList.remove('hidden');$('modalWrap').classList.add('flex')}
-function closeModals(){$('modalWrap').classList.add('hidden');$('modalWrap').classList.remove('flex');editingTx=null;editingAcc=null;editingHold=null;editingDiv=null;editingLiq=null;editingInvTx=null;editingGoal=null}
+function closeModals(){if(_forcePwChange)return;$('modalWrap').classList.add('hidden');$('modalWrap').classList.remove('flex');editingTx=null;editingAcc=null;editingHold=null;editingDiv=null;editingLiq=null;editingInvTx=null;editingGoal=null}
 function setTxType(type){
   txFormType=type;
   document.querySelectorAll('.tx-type-btn').forEach(b=>{
@@ -1719,27 +1793,37 @@ function wipeData(){if(!confirm('Hapus SEMUA data dan mulai dari nol? Tindakan i
 $('providerList').innerHTML=PROVIDERS.map(pp=>'<option value="'+esc(pp.name)+'">').join('');buildNav();renderAll();
 /* MVP server sync: bila dibuka lewat http server lokal, data dimuat dari server (source of truth) lalu disimpan balik ke server setiap perubahan. Dibuka sebagai file -> tetap localStorage. */
 if(location.protocol.startsWith('http')){
-  fetch('/api/state').then(r=>r.ok?r.json():Promise.reject(new Error('no api'))).then(srv=>{
+  fetch('/api/auth/me',{credentials:'include'}).then(r=>{if(!r.ok)throw new Error('unauth');return r.json()}).then(me=>{
     _serverMode=true;
+    const _lay=$('layout');if(_lay)_lay.style.display='';
+    const _as=$('authScreen');if(_as)_as.classList.add('hidden');
+    _currentUser=me.username;updateAuthUI(me);
     const lbl=$('storageModeLabel');if(lbl)lbl.textContent='Tersimpan di SQLite server lokal MVP';
-    const _srvSt=(srv&&srv.exists)?srv.state:null;
-    const _srvHas=!!(_srvSt&&((_srvSt.accounts||[]).length||(_srvSt.transactions||[]).length||(_srvSt.holdings||[]).length));
-    const _locHas=!!((state.accounts||[]).length||(state.transactions||[]).length||(state.holdings||[]).length);
-    if(_srvSt&&(_srvHas||!_locHas)){
-      state=_srvSt;
-      if(!Array.isArray(state.dividends))state.dividends=[];
-      if(!Array.isArray(state.liquidations))state.liquidations=[];
-      if(!Array.isArray(state.goals))state.goals=[];
-      if(!Array.isArray(state.allocations))state.allocations=[];
-      if(!state.settings)state.settings={userName:'Pengguna',usdRate:16200,budgetMonth:monthKey(),divCurrency:'USD'};
-      if(!state.settings.divCurrency)state.settings.divCurrency='USD';
-      migrateInvestments();
-    }
-    save();buildNav();renderAll();
-  }).catch(()=>{/* static hosting tanpa API: tetap localStorage */});
+    return fetch('/api/state',{credentials:'include'}).then(r=>r.ok?r.json():Promise.reject(new Error('no api'))).then(srv=>{
+      const _srvSt=(srv&&srv.exists)?srv.state:null;
+      const _srvHas=!!(_srvSt&&((_srvSt.accounts||[]).length||(_srvSt.transactions||[]).length||(_srvSt.holdings||[]).length));
+      const _locHas=!!((state.accounts||[]).length||(state.transactions||[]).length||(state.holdings||[]).length);
+      if(_srvSt&&(_srvHas||!_locHas)){
+        state=_srvSt;
+        if(!Array.isArray(state.dividends))state.dividends=[];
+        if(!Array.isArray(state.liquidations))state.liquidations=[];
+        if(!Array.isArray(state.goals))state.goals=[];
+        if(!Array.isArray(state.allocations))state.allocations=[];
+        if(!state.settings)state.settings={userName:'Pengguna',usdRate:16200,budgetMonth:monthKey(),divCurrency:'USD'};
+        if(!state.settings.divCurrency)state.settings.divCurrency='USD';
+        migrateInvestments();
+      }
+      save();buildNav();renderAll();
+      if(me.mustChangePassword){_forcePwChange=true;openChangePassword();}
+    });
+  }).catch(()=>{/* belum login: layar auth tetap tampil, layout tetap tersembunyi */});
+} else {
+  const _lay=$('layout');if(_lay)_lay.style.display='';
+  const _as=$('authScreen');if(_as)_as.classList.add('hidden');
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModals()});
 Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,deleteBudget,deleteCategory,deleteDividend,deleteHolding,deleteInvestTxBuy,deleteLiquidation,deleteTx,editCategory,exportCSV,exportJSON,go,importCSV,importJSON,onDivAssetChange,onLiqHoldingChange,openAccount,openBudget,openBuyMore,openDividend,openHoldingMeta,openHoldingNew,openInvestTxEdit,openLiquidation,openTx,recalcDivPreview,recalcInvTxPreview,recalcLiqPreview,refreshFXBtn,renderTransactions,resetData,saveSettings,setDivCurrency,setLiqAllQty,setTxType,suggestHolding,updatePrices,wipeData});
 Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
 
 Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal});
+Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI});
