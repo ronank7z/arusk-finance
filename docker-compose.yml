@@ -1,0 +1,15 @@
+services:
+  arusk:
+    build: .
+    container_name: arusk
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+    volumes:
+      - arusk-data:/app/data
+
+volumes:
+  arusk-data:
