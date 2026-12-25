@@ -5,7 +5,7 @@ import ServerStatusCard from '@/components/ServerStatusCard.vue';
 
 // Legacy finance engine (src/legacy.js) owns the page DOM/logic (extracted verbatim
 // from the former single-file app); Vue hosts it and provides shadcn-vue islands.
-function legacy(name) { if (window[name]) window[name](); }
+function legacy(name, ...args) { if (window[name]) window[name](...args); }
 onMounted(async () => { await import('./legacy.js'); });
 </script>
 
@@ -48,6 +48,7 @@ onMounted(async () => { await import('./legacy.js'); });
         <p id="pageSub" class="text-[13px] text-slate-500 truncate">Ringkasan keuangan &amp; kekayaan bersih Anda</p>
       </div>
       <span class="hidden xl:flex items-center gap-2 text-[12px] font-semibold text-slate-500 bg-white border border-slate-200 rounded-full px-3 py-2"><span class="live-dot"></span><span id="fxRateLabel">USD/IDR 16.200</span></span>
+      <Button variant="outline" size="sm" class="bg-white font-semibold" @click="legacy('go','report')">PDF Laporan</Button>
       <Button variant="outline" size="sm" class="bg-white font-semibold" @click="legacy('openAccount')">🏦 <span class="hidden sm:inline">Tambah Rekening</span><span class="sm:hidden">Rekening</span></Button>
       <Button size="sm" class="font-semibold" @click="legacy('openTx')">＋ <span class="hidden sm:inline">Transaksi</span><span class="sm:hidden">Tx</span></Button>
     </header>
@@ -283,6 +284,51 @@ onMounted(async () => { await import('./legacy.js'); });
           <div id="divEmpty" class="hidden text-center py-14 text-slate-400"><div class="text-5xl mb-2 font-black text-slate-200">%</div><div class="font-semibold text-slate-600">Belum ada dividen tercatat</div><p class="text-sm mt-1">Catat dividen pertama saham IDX/AS Anda — tombol +Dividen juga ada di tiap baris halaman Investasi.</p></div>
         </div>
         <p class="text-[12px] text-slate-400 mt-4 pb-4">Konversi USD↔IDR memakai kurs saat ini (<span id="divRateInfo2"></span>) — perbarui di Pengaturan atau saat “Ambil Harga Real-Time”. Pajak bawaan: IDX 10%, AS 30% (withholding) — bisa diubah per catatan.</p>
+      </section>
+
+      <!-- ===== REPORT / PDF ===== -->
+      <section id="page-report" class="page hidden">
+        <div class="card p-6 mb-5">
+          <h3 class="font-display font-extrabold text-lg">Laporan PDF — Ringkasan Net Worth</h3>
+          <p class="text-[13px] text-slate-500 mt-1 max-w-3xl">Buat PDF ringkasan keuangan Anda untuk dibagikan ke financial planner: posisi net worth, arus kas per kategori, aktivitas investasi &amp; dividen, anggaran vs realisasi, tren bulanan, dan lampiran transaksi pada periode yang dipilih.</p>
+          <div class="mt-5">
+            <label class="label">Periode Laporan</label>
+            <div class="flex flex-wrap gap-2">
+              <label class="chip !py-2.5 flex items-center gap-2"><input type="radio" name="repMode" value="now" checked onchange="repModeChange()" class="accent-teal-700"> Sekarang (snapshot + 12 bulan terakhir)</label>
+              <label class="chip !py-2.5 flex items-center gap-2"><input type="radio" name="repMode" value="monthly" onchange="repModeChange()" class="accent-teal-700"> Bulanan</label>
+              <label class="chip !py-2.5 flex items-center gap-2"><input type="radio" name="repMode" value="yearly" onchange="repModeChange()" class="accent-teal-700"> Tahunan</label>
+              <label class="chip !py-2.5 flex items-center gap-2"><input type="radio" name="repMode" value="custom" onchange="repModeChange()" class="accent-teal-700"> Kustom</label>
+            </div>
+          </div>
+          <div id="repMonthWrap" class="hidden mt-4 max-w-[220px]"><label class="label">Bulan</label><input id="repMonth" type="month" class="input" onchange="renderReport()"></div>
+          <div id="repYearWrap" class="hidden mt-4 max-w-[220px]"><label class="label">Tahun</label><input id="repYear" type="number" min="2000" max="2100" step="1" class="input" onchange="renderReport()"></div>
+          <div id="repCustomWrap" class="hidden mt-4 grid grid-cols-2 gap-3 max-w-[460px]">
+            <div><label class="label">Dari Tanggal</label><input id="repFrom" type="date" class="input" onchange="renderReport()"></div>
+            <div><label class="label">Sampai Tanggal</label><input id="repTo" type="date" class="input" onchange="renderReport()"></div>
+          </div>
+          <div class="mt-6">
+            <div id="repPLabel" class="text-[12px] font-bold text-teal-700 mb-2"></div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="rounded-2xl bg-slate-50 border border-slate-100 p-4"><div class="text-[11px] font-bold text-slate-400 tracking-wide">NET WORTH AWAL</div><div id="repPOpen" class="font-display font-extrabold text-lg mt-1">—</div></div>
+              <div class="rounded-2xl bg-slate-50 border border-slate-100 p-4"><div class="text-[11px] font-bold text-slate-400 tracking-wide">NET WORTH AKHIR</div><div id="repPClose" class="font-display font-extrabold text-lg mt-1">—</div></div>
+              <div class="rounded-2xl bg-slate-50 border border-slate-100 p-4"><div class="text-[11px] font-bold text-slate-400 tracking-wide">PERUBAHAN</div><div id="repPChange" class="font-display font-extrabold text-lg mt-1">—</div></div>
+              <div class="rounded-2xl bg-slate-50 border border-slate-100 p-4"><div class="text-[11px] font-bold text-slate-400 tracking-wide">AKTIVITAS PERIODE</div><div id="repPInfo" class="text-[13px] font-semibold text-slate-600 mt-2">—</div></div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 mt-6">
+            <button class="btn-primary" onclick="generatePDF()">Unduh PDF</button>
+            <span id="repStatus" class="text-[13px] text-slate-500"></span>
+          </div>
+          <p class="text-[12px] text-slate-400 mt-4">Nilai investasi memakai harga terkini saat PDF dibuat (aplikasi tidak menyimpan harga historis); konversi USD→Rp memakai kurs saat ini. Saldo historis direkonstruksi dari riwayat transaksi Anda.</p>
+        </div>
+        <div class="card p-6">
+          <h3 class="font-bold">Tips untuk financial planner</h3>
+          <ul class="list-disc pl-5 text-sm text-slate-600 mt-3 space-y-1.5">
+            <li>Pilih <b>Tahunan</b> untuk review satu tahun penuh, <b>Bulanan</b> untuk bahan diskusi rutin, atau <b>Kustom</b> untuk periode sejak mulai tracking.</li>
+            <li>Lampiran transaksi di akhir PDF berguna bila planner ingin menelusuri pengeluaran besar tertentu.</li>
+            <li>Perbarui harga investasi dulu (menu Investasi → Ambil Harga Real-Time) agar angka di PDF memakai harga terbaru.</li>
+          </ul>
+        </div>
       </section>
 
       <!-- ===== CATEGORIES ===== -->

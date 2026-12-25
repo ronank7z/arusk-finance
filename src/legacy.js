@@ -163,6 +163,7 @@ const NAV=[
  ['budgets','Anggaran','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>','Atur limit bulanan per kategori pengeluaran'],
  ['investments','Investasi','<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>','Saham IDX & AS, pasar uang, kripto, emas, SBN'],
  ['dividends','Dividen','<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>','Tracker dividen saham IDX & AS — USD atau Rupiah'],
+ ['report','Laporan PDF','<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>','Buat PDF ringkasan net worth untuk financial planner'],
  ['categories','Kategori','<path d="M20.6 13.4L11 3H4v7l9.6 10.4a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/>','Kelola kategori pemasukan & pengeluaran'],
  ['settings','Pengaturan','<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.06-.4.1-.8.1-1.2z"/>','Profil, kurs, ekspor & data Anda'],
 ];
@@ -443,6 +444,7 @@ function renderAll(){
   else if(currentPage==='budgets')renderBudgets();
   else if(currentPage==='investments')renderInvestments();
   else if(currentPage==='dividends')renderDividends();
+  else if(currentPage==='report')renderReport();
   else if(currentPage==='categories')renderCategories();
   else if(currentPage==='settings')renderSettings();
   // refresh side wealth always
@@ -840,6 +842,247 @@ function deleteInvestTxBuy(id){
   save();renderAll();
   toast('Transaksi beli '+holdCode(t)+' dihapus — posisi dihitung ulang'+(hh?(': '+fmtNum(hh.quantity)+' lembar @ rata-rata '+fmtNative(hh.avgPrice,hh.currency)):': posisi dihapus karena sudah kosong.'));
 }
+
+/* ================= PDF REPORT (NET WORTH SUMMARY) ================= */
+function dstrAddDays(iso,days){const d=new Date(iso+'T00:00:00');d.setDate(d.getDate()+days);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function monthEndISO(key){const p=key.split('-');const d=new Date(Number(p[0]),Number(p[1]),0);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function monthsBetween(from,to){const out=[];let y=Number(from.slice(0,4)),m=Number(from.slice(5,7));const ey=Number(to.slice(0,4)),em=Number(to.slice(5,7));let guard=0;while((y<ey||(y===ey&&m<=em))&&guard++<240){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out}
+function accBalAt(acc,dateStr){
+  let bal=acc.balance;
+  for(const tx of state.transactions){
+    if(tx.date<=dateStr)continue;
+    let delta=0;
+    if(tx.type==='income'&&tx.accountId===acc.id)delta=isLiab(acc)?-tx.amount:tx.amount;
+    else if(tx.type==='expense'&&tx.accountId===acc.id)delta=isLiab(acc)?tx.amount:-tx.amount;
+    else if(tx.type==='transfer'){
+      if(tx.accountId===acc.id)delta=isLiab(acc)?tx.amount:-tx.amount;
+      if(tx.toAccountId===acc.id)delta=isLiab(acc)?-tx.amount:tx.amount;
+    }
+    bal-=delta;
+  }
+  return isLiab(acc)?Math.max(0,bal):bal;
+}
+function investAt(dateStr){
+  const byH={};
+  state.investTx.filter(t=>t.date<=dateStr).forEach(t=>{
+    const g=byH[t.holdingId]||(byH[t.holdingId]={holdingId:t.holdingId,qty:0,cost:0,ticker:t.ticker,name:t.name,market:t.market,currency:t.currency,last:t});
+    if(t.type==='buy'){g.qty+=t.qty;g.cost+=t.qty*t.price+(t.fee||0)}
+    else{const avg=g.qty>0?g.cost/g.qty:0;g.qty-=t.qty;g.cost-=avg*t.qty;if(g.qty<=1e-9){g.qty=0;g.cost=0}}
+    g.last=t;
+  });
+  const rows=[];let valueIDR=0,costIDR=0;
+  Object.values(byH).forEach(g=>{
+    if(g.qty<=1e-9)return;
+    const live=holdById(g.holdingId);
+    const price=live?live.currentPrice:(g.qty>0?g.cost/g.qty:g.last.price);
+    const conv=g.currency==='USD'?rate():1;
+    const val=g.qty*price*conv,cst=g.cost*conv;
+    rows.push({ticker:g.ticker,name:g.name,market:g.market,currency:g.currency,qty:g.qty,price,avgNative:g.qty>0?g.cost/g.qty:0,valueIDR:val,costIDR:cst});
+    valueIDR+=val;costIDR+=cst;
+  });
+  const withTx=new Set(state.investTx.map(t=>t.holdingId));
+  state.holdings.filter(h=>!withTx.has(h.id)).forEach(h=>{
+    const conv=h.currency==='USD'?rate():1;
+    const val=h.quantity*h.currentPrice*conv,cst=h.quantity*h.avgPrice*conv;
+    rows.push({ticker:h.ticker,name:h.name,market:h.market,currency:h.currency,qty:h.quantity,price:h.currentPrice,avgNative:h.avgPrice,valueIDR:val,costIDR:cst});
+    valueIDR+=val;costIDR+=cst;
+  });
+  rows.sort((a,b)=>b.valueIDR-a.valueIDR);
+  return {rows,valueIDR,costIDR};
+}
+function netWorthAt(dateStr){
+  let nw=0;
+  state.accounts.forEach(a=>{const b=accBalAt(a,dateStr);nw+=isLiab(a)?-b:b});
+  return nw+investAt(dateStr).valueIDR;
+}
+function resolveReportPeriod(){
+  const modeEl=document.querySelector('input[name="repMode"]:checked');
+  const mode=modeEl?modeEl.value:'now';
+  const today=todayISO();
+  if(mode==='monthly'){
+    const mk=($('repMonth')&&$('repMonth').value)||monthKey();
+    let to=monthEndISO(mk);if(to>today)to=today;
+    return {mode,from:mk+'-01',to,label:'Bulanan - '+fmtMonth(mk)};
+  }
+  if(mode==='yearly'){
+    const cy=new Date().getFullYear();
+    const y=parseInt(($('repYear')&&$('repYear').value)||cy,10)||cy;
+    let to=y+'-12-31';if(y===cy)to=today;
+    return {mode,from:y+'-01-01',to,label:(y===cy?'Tahunan (Januari - hari ini) - '+y:'Tahunan - '+y)};
+  }
+  if(mode==='custom'){
+    let from=($('repFrom')&&$('repFrom').value)||today;
+    let to=($('repTo')&&$('repTo').value)||today;
+    if(from>to){const tmp=from;from=to;to=tmp}
+    return {mode,from,to,label:'Kustom'};
+  }
+  return {mode:'now',from:dstrAddDays(today,-364),to:today,label:'Snapshot saat ini + 12 bulan terakhir'};
+}
+function repModeChange(){
+  const modeEl=document.querySelector('input[name="repMode"]:checked');
+  const mode=modeEl?modeEl.value:'now';
+  if($('repMonthWrap'))$('repMonthWrap').classList.toggle('hidden',mode!=='monthly');
+  if($('repYearWrap'))$('repYearWrap').classList.toggle('hidden',mode!=='yearly');
+  if($('repCustomWrap'))$('repCustomWrap').classList.toggle('hidden',mode!=='custom');
+  renderReport();
+}
+function renderReport(){
+  try{
+    if($('repMonth')&&!$('repMonth').value)$('repMonth').value=monthKey();
+    if($('repYear')&&!$('repYear').value)$('repYear').value=new Date().getFullYear();
+    if($('repTo')&&!$('repTo').value)$('repTo').value=todayISO();
+    if($('repFrom')&&!$('repFrom').value)$('repFrom').value=dstrAddDays(todayISO(),-29);
+    const P=resolveReportPeriod();
+    const openNW=netWorthAt(dstrAddDays(P.from,-1));
+    const closeNW=netWorthAt(P.to);
+    const ch=closeNW-openNW;
+    const inP=d=>d.date>=P.from&&d.date<=P.to;
+    if($('repPLabel'))$('repPLabel').textContent=P.label+' ('+fmtDate(P.from)+' s.d. '+fmtDate(P.to)+')';
+    if($('repPOpen'))$('repPOpen').textContent=fmtIDR(openNW);
+    if($('repPClose'))$('repPClose').textContent=fmtIDR(closeNW);
+    if($('repPChange')){$('repPChange').textContent=(ch>=0?'+':'-')+fmtIDR(Math.abs(ch))+(openNW?' ('+(ch/Math.abs(openNW)*100).toFixed(1)+'%)':'');$('repPChange').className='font-display font-extrabold text-lg '+(ch>=0?'text-emerald-600':'text-rose-600')}
+    if($('repPInfo'))$('repPInfo').textContent=state.transactions.filter(inP).length+' transaksi - '+state.investTx.filter(t=>inP(t)&&t.type==='buy').length+' beli - '+state.investTx.filter(t=>inP(t)&&t.type==='sell').length+' jual - '+state.dividends.filter(inP).length+' dividen';
+  }catch(e){console.error('renderReport',e)}
+}
+async function generatePDF(){
+  const statusEl=$('repStatus');
+  const setStatus=t=>{if(statusEl)statusEl.textContent=t};
+  try{
+    setStatus('Menyiapkan PDF...');
+    const P=resolveReportPeriod();
+    const today=todayISO();
+    const inP=d=>d.date>=P.from&&d.date<=P.to;
+    const txs=state.transactions.filter(inP).slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const openNW=netWorthAt(dstrAddDays(P.from,-1));
+    const closeNW=netWorthAt(P.to);
+    const invEnd=investAt(P.to);
+    const accRows=state.accounts.map(a=>{const b=accBalAt(a,P.to);return {a,b,contrib:isLiab(a)?-b:b}});
+    const incByCat={},expByCat={};let totInc=0,totExp=0;
+    txs.forEach(t=>{
+      if(t.type==='transfer')return;
+      const c=catById(t.categoryId);const name=c?c.name:'Tanpa kategori';
+      if(t.type==='income'){incByCat[name]=(incByCat[name]||0)+t.amount;totInc+=t.amount}
+      else{expByCat[name]=(expByCat[name]||0)+t.amount;totExp+=t.amount}
+    });
+    const buys=state.investTx.filter(t=>t.type==='buy'&&inP(t)).sort((a,b)=>a.date.localeCompare(b.date));
+    const sells=state.investTx.filter(t=>t.type==='sell'&&inP(t)).sort((a,b)=>a.date.localeCompare(b.date));
+    const liqById={};state.liquidations.forEach(l=>liqById[l.id]=l);
+    const divs=state.dividends.filter(d=>inP(d)&&d.date<=today).sort((a,b)=>a.date.localeCompare(b.date));
+    const divNetIDR=divs.reduce((s,d)=>s+convAmt(divNet(d),d.currency,'IDR'),0);
+    const buyTotalIDR=buys.reduce((s,t)=>s+convAmt(t.qty*t.price+(t.fee||0),t.currency,'IDR'),0);
+    const sellTotalIDR=sells.reduce((s,t)=>s+convAmt(t.qty*t.price-(t.fee||0),t.currency,'IDR'),0);
+    const months=monthsBetween(P.from,P.to);
+    const budMap={};
+    months.forEach(mk=>{state.budgets.filter(b=>b.month===mk).forEach(b=>{const c=catById(b.categoryId);if(!c)return;const g=budMap[c.name]||(budMap[c.name]={budget:0,spent:0});g.budget+=b.amount;g.spent+=catSpent(b.categoryId,mk)})});
+    const signed=v=>(v>=0?'+':'-')+fmtIDR(Math.abs(v));
+
+    const [{jsPDF},atMod]=await Promise.all([import('jspdf'),import('jspdf-autotable')]);
+    const autoTable=atMod.default||atMod.autoTable||atMod;
+    const doc=new jsPDF({unit:'mm',format:'a4'});
+    const M=14;let y=0;
+    const sectionTitle=t=>{if(y>258){doc.addPage();y=18}doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(15,90,85);doc.text(t,M,y);y+=6;doc.setTextColor(0,0,0)};
+    const addTable=(head,rows,opts)=>{if(y>248){doc.addPage();y=18}autoTable(doc,Object.assign({head:[head],body:rows,startY:y,margin:{top:15,bottom:15,left:M,right:M},styles:{font:'helvetica',fontSize:8.5,cellPadding:2},headStyles:{fillColor:[15,118,110],textColor:255},alternateRowStyles:{fillColor:[240,253,250]}},opts||{}));y=(doc.lastAutoTable?doc.lastAutoTable.finalY:y)+7};
+    const note=t=>{doc.setFont('helvetica','italic');doc.setFontSize(8.5);doc.setTextColor(100,116,139);const lines=doc.splitTextToSize(t,182);if(y+lines.length*4.2>278){doc.addPage();y=18}doc.text(lines,M,y);y+=lines.length*4.2+3;doc.setTextColor(0,0,0);doc.setFont('helvetica','normal')};
+
+    // Header band
+    doc.setFillColor(11,58,54);doc.rect(0,0,210,30,'F');
+    doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(16);
+    doc.text('ArusKu - Ringkasan Net Worth',M,12);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);
+    doc.text('Laporan untuk financial planner  |  Periode: '+P.label+' ('+fmtDate(P.from)+' s.d. '+fmtDate(P.to)+')',M,20);
+    doc.text('Nama: '+(state.settings.userName||'-')+'  |  Dibuat: '+fmtDate(today)+'  |  Kurs USD/IDR dipakai: '+fmtIDR(rate())+(state.settings.fxUpdatedAt?' (diperbarui '+new Date(state.settings.fxUpdatedAt).toLocaleDateString('id-ID')+')':' (manual)'),M,25.5);
+    doc.setTextColor(0,0,0);y=40;
+
+    sectionTitle('1. Ringkasan Eksekutif');
+    addTable(['Komponen','Nilai'],[
+      ['Net worth awal periode ('+fmtDate(dstrAddDays(P.from,-1))+')',fmtIDR(openNW)],
+      ['Net worth akhir periode ('+fmtDate(P.to)+')',fmtIDR(closeNW)],
+      ['Perubahan net worth',signed(closeNW-openNW)+(openNW?' ('+(((closeNW-openNW)/Math.abs(openNW))*100).toFixed(1)+'%)':'')],
+      ['Total pemasukan',fmtIDR(totInc)],
+      ['Total pengeluaran',fmtIDR(totExp)],
+      ['Arus kas bersih (pemasukan - pengeluaran)',signed(totInc-totExp)],
+      ['Tingkat tabungan',totInc?(((totInc-totExp)/totInc)*100).toFixed(1)+'%':'-'],
+      ['Dividen diterima, net (setara Rp)',fmtIDR(divNetIDR)],
+      ['Pembelian investasi, total biaya (Rp)',fmtIDR(buyTotalIDR)],
+      ['Hasil penjualan/pencairan investasi (Rp)',fmtIDR(sellTotalIDR)],
+    ],{columnStyles:{0:{fontStyle:'bold',cellWidth:95}}});
+
+    sectionTitle('2. Posisi Keuangan per '+fmtDate(P.to));
+    const sumContrib=accRows.reduce((s,r)=>s+r.contrib,0);
+    addTable(['Rekening','Jenis','Saldo (Rp)','Kontribusi ke Net Worth (Rp)'],
+      accRows.map(r=>[r.a.name,r.a.type,fmtIDR(r.b),r.contrib<0?'-'+fmtIDR(Math.abs(r.contrib)):fmtIDR(r.contrib)])
+        .concat([['TOTAL REKENING','', '', fmtIDR(sumContrib)]]));
+    note('Saldo utang (kartu kredit/pinjaman) mengurangi net worth. Saldo historis direkonstruksi dari riwayat transaksi.');
+    addTable(['Investasi','Kelas','Jumlah','Harga per Unit','Nilai (Rp)','Biaya (Rp)','Laba/Rugi Belum Realisasi (Rp)'],
+      invEnd.rows.map(r=>[r.name+' ('+holdCode(r)+')',r.market||'-',fmtNum(r.qty),fmtNative(r.price,r.currency),fmtIDR(r.valueIDR),fmtIDR(r.costIDR),signed(r.valueIDR-r.costIDR)])
+        .concat([['TOTAL INVESTASI','','','',fmtIDR(invEnd.valueIDR),fmtIDR(invEnd.costIDR),signed(invEnd.valueIDR-invEnd.costIDR)]]),
+      {didParseCell:function(data){if(data.section==='body'&&data.column.index===6){const raw=String(data.cell.raw||'');data.cell.styles.textColor=raw.indexOf('+')===0?[5,150,105]:(raw.indexOf('-')===0?[225,29,72]:[0,0,0])}}});
+    note('Nilai investasi memakai harga terkini saat laporan dibuat (Yahoo Finance/CoinGecko/manual). Jumlah unit per tanggal mengikuti ledger beli/jual aplikasi.');
+
+    sectionTitle('3. Arus Kas per Kategori');
+    const byCatRows=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([n,v])=>[n,fmtIDR(v)]);
+    addTable(['Pemasukan per Kategori','Nominal (Rp)'],byCatRows(incByCat).concat([['TOTAL PEMASUKAN',fmtIDR(totInc)]]));
+    addTable(['Pengeluaran per Kategori','Nominal (Rp)'],byCatRows(expByCat).concat([['TOTAL PENGELUARAN',fmtIDR(totExp)]]));
+    note('Transfer antar rekening tidak dihitung sebagai pemasukan/pengeluaran. Pembelian investasi (kategori Investasi) dan pencairan (kategori Pencairan Investasi) termasuk dalam arus kas di atas.');
+
+    sectionTitle('4. Aktivitas Investasi & Dividen');
+    addTable(['Tanggal','Aset','Jumlah','Harga per Unit','Total Biaya (Rp)'],
+      buys.map(t=>[fmtDate(t.date),t.name+' ('+holdCode(t)+')',fmtNum(t.qty),fmtNative(t.price,t.currency),fmtIDR(convAmt(t.qty*t.price+(t.fee||0),t.currency,'IDR'))])
+        .concat([['TOTAL PEMBELIAN','','','',fmtIDR(buyTotalIDR)]]));
+    addTable(['Tanggal','Aset','Jumlah','Harga Jual','Hasil Penjualan (Rp)','Realisasi Laba/Rugi'],
+      sells.map(t=>{const l=liqById[t.liquidationId];const pl=l?liqPL(l)*convAmt(1,t.currency,'IDR'):0;return [fmtDate(t.date),t.name+' ('+holdCode(t)+')',fmtNum(t.qty),fmtNative(t.price,t.currency),fmtIDR(convAmt(t.qty*t.price-(t.fee||0),t.currency,'IDR')),l?signed(pl):'-']})
+        .concat([['TOTAL PENJUALAN','','','','',fmtIDR(sellTotalIDR)]]));
+    addTable(['Tanggal','Aset','Per Lembar','Saham','Kotor','Pajak','Net Diterima (Rp)'],
+      divs.map(d=>[fmtDate(d.date),d.name+' ('+holdCode(d)+')',fmtNative(d.perShare,d.currency),fmtNum(d.shares),fmtNative(divGross(d),d.currency),fmtNative(divTax(d),d.currency)+' ('+(d.taxPct||0)+'%)',fmtIDR(convAmt(divNet(d),d.currency,'IDR'))])
+        .concat([['TOTAL DIVIDEN DITERIMA','','','','','',fmtIDR(divNetIDR)]]));
+
+    const budRows=Object.entries(budMap).sort((a,b)=>b[1].budget-a[1].budget).map(([n,g])=>[n,fmtIDR(g.budget),fmtIDR(g.spent),signed(g.budget-g.spent),g.budget?Math.round(g.spent/g.budget*100)+'%':'-']);
+    if(budRows.length){
+      sectionTitle('5. Anggaran vs Realisasi');
+      addTable(['Kategori Anggaran','Anggaran (Rp)','Realisasi (Rp)','Sisa (Rp)','Terpakai'],budRows);
+      note('Anggaran dijumlahkan dari anggaran bulanan pada bulan-bulan dalam periode laporan.');
+    }
+
+    if(months.length>1){
+      sectionTitle('6. Tren Net Worth Bulanan');
+      let prev=null;
+      const trows=months.map(mk=>{const end=monthEndISO(mk)>today?today:monthEndISO(mk);const nw=netWorthAt(end);const chTxt=prev===null?'-':signed(nw-prev);prev=nw;return [fmtMonth(mk),fmtIDR(nw),chTxt]});
+      addTable(['Bulan','Net Worth Akhir Bulan (Rp)','Perubahan (Rp)'],trows);
+    }
+
+    sectionTitle((months.length>1?'7':'6')+'. Lampiran - Riwayat Transaksi ('+txs.length+' transaksi)');
+    const MAXROWS=400;
+    const arows=txs.slice(0,MAXROWS).map(t=>{
+      const c=catById(t.categoryId);const a1=accById(t.accountId);const a2=accById(t.toAccountId);
+      const typeLbl=t.type==='income'?'Pemasukan':t.type==='expense'?'Pengeluaran':'Transfer';
+      const amt=t.type==='income'?'+'+fmtIDR(t.amount):t.type==='expense'?'-'+fmtIDR(t.amount):fmtIDR(t.amount);
+      return [fmtDate(t.date),typeLbl,c?c.name:(t.type==='transfer'?'Transfer':'-'),(a1?a1.name:'-')+(a2?' -> '+a2.name:''),amt,t.note||'-'];
+    });
+    addTable(['Tanggal','Tipe','Kategori','Rekening','Nominal (Rp)','Catatan'],arows);
+    if(txs.length>MAXROWS)note('Lampiran dibatasi '+MAXROWS+' transaksi pertama dalam periode ini ('+txs.length+' total). Persempit periode (mis. Bulanan) untuk lampiran lengkap.');
+
+    sectionTitle('Catatan Metodologi');
+    [
+      '1. Net worth = saldo rekening aset + nilai investasi - utang (kartu kredit/pinjaman) per tanggal laporan.',
+      '2. Nilai investasi pada periode lampau adalah estimasi: jumlah unit dari ledger beli/jual aplikasi dikali harga terkini saat laporan dibuat. Aplikasi tidak menyimpan harga historis.',
+      '3. Konversi USD ke Rp memakai kurs saat ini '+fmtIDR(rate())+'/USD'+(state.settings.fxUpdatedAt?' (diperbarui '+new Date(state.settings.fxUpdatedAt).toLocaleString('id-ID')+')':' (input manual)')+'.',
+      '4. Dividen ditampilkan net setelah pajak yang tercatat per transaksi (bawaan IDX 10%, AS 30% withholding; dapat diubah per catatan).',
+      '5. Dokumen ini adalah ringkasan data pribadi dari aplikasi ArusKu untuk keperluan analisis bersama financial planner, dan bukan rekomendasi investasi.',
+    ].forEach(n=>note(n));
+
+    const pages=doc.getNumberOfPages();
+    for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(120,130,140);doc.text('ArusKu Net Worth Summary - halaman '+i+' dari '+pages+' - dibuat '+fmtDate(today),M,290);doc.setTextColor(0,0,0)}
+    const fname='arusk-networth-'+P.mode+'-'+P.from+'-'+P.to+'.pdf';
+    doc.save(fname);
+    setStatus('PDF terunduh: '+fname+' ('+pages+' halaman)');
+    toast('Laporan PDF <b>'+fname+'</b> berhasil dibuat ('+pages+' halaman).');
+  }catch(e){
+    console.error('generatePDF',e);
+    setStatus('Gagal membuat PDF: '+(e&&e.message?e.message:e));
+    toast('Gagal membuat PDF: '+esc(e&&e.message?e.message:e),false);
+  }
+}
+
 
 /* ================= MODALS ================= */
 let editingTx=null,editingAcc=null,editingHold=null,editingCat=null,editingDiv=null,editingLiq=null,holdingMode='new',editingInvTx=null,txFormType='expense',selectedProvider=0;
@@ -1262,4 +1505,4 @@ if(location.protocol.startsWith('http')){
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModals()});
 Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,deleteBudget,deleteCategory,deleteDividend,deleteHolding,deleteInvestTxBuy,deleteLiquidation,deleteTx,editCategory,exportCSV,exportJSON,go,importCSV,importJSON,onDivAssetChange,onLiqHoldingChange,openAccount,openBudget,openBuyMore,openDividend,openHoldingMeta,openHoldingNew,openInvestTxEdit,openLiquidation,openTx,recalcDivPreview,recalcInvTxPreview,recalcLiqPreview,refreshFXBtn,renderTransactions,resetData,saveSettings,setDivCurrency,setLiqAllQty,setTxType,suggestHolding,updatePrices,wipeData});
-Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx});
+Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF});
