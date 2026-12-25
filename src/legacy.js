@@ -156,6 +156,10 @@ function monthTx(key){return state.transactions.filter(t=>(t.date||'').startsWit
 function monthSums(key){const txs=monthTx(key);return{income:txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0),expense:txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0),txs}}
 function catSpent(catId,key){return monthTx(key).filter(t=>t.type==='expense'&&t.categoryId===catId).reduce((s,t)=>s+t.amount,0)}
 function last6(){const out=[];const d=new Date();for(let i=5;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);out.push({key:monthKey(x),label:x.toLocaleDateString('id-ID',{month:'short'}),full:x.toLocaleDateString('id-ID',{month:'long',year:'numeric'})})}return out}
+function last6Ending(endKey){const out=[];const p=endKey.split('-');const ey=Number(p[0]),em=Number(p[1]);for(let i=5;i>=0;i--){const x=new Date(ey,em-1-i,1);out.push({key:monthKey(x),label:x.toLocaleDateString('id-ID',{month:'short'}),full:x.toLocaleDateString('id-ID',{month:'long',year:'numeric'})})}return out}
+function dashCashShift(d){const cur=dashCashMonth||monthKey();const p=cur.split('-');const nd=new Date(Number(p[0]),Number(p[1])-1+d,1);let nk=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0');if(nk>monthKey())nk=monthKey();dashCashMonth=nk;renderDashboard()}
+function dashCashSet(v){dashCashMonth=v||monthKey();if(dashCashMonth>monthKey())dashCashMonth=monthKey();renderDashboard()}
+function dashCashSetToday(){dashCashMonth=monthKey();renderDashboard()}
 
 /* ================= NAV ================= */
 const NAV=[
@@ -202,9 +206,10 @@ function health(){
   return{score,label,saveRate,debtRatio};
 }
 function renderDashboard(){
-  const t=totals(),mk=monthKey(),m=monthSums(mk),h=health();
+  const t=totals(),mk=(dashCashMonth&&dashCashMonth<=monthKey()?dashCashMonth:monthKey()),m=monthSums(mk),h=health();
   const net=m.income-m.expense;
   $('heroNetWorth').textContent=fmtIDR(t.netWorth);
+  $('heroNetWorth').style.color=t.netWorth<0?'#FDA4AF':'';
   $('heroAssets').textContent=fmtShort(t.assets+t.inv);
   $('heroLiab').textContent=fmtShort(t.liab);
   $('heroDebtRatio').textContent=pct(t.liab,t.assets+t.inv)+'%';
@@ -212,25 +217,40 @@ function renderDashboard(){
   $('healthScore').textContent=_empty?'—':h.score;$('healthLabel').textContent=_empty?'Belum ada data':h.label;
   $('onboardBanner').classList.toggle('hidden',state.accounts.length>0);
   $('sideNetWorth').textContent=fmtShort(t.netWorth);
+  $('sideNetWorth').style.color=t.netWorth<0?'#FDA4AF':'';
   $('sideNetWorthSub').textContent='dari '+state.accounts.length+' rekening · '+state.holdings.length+' investasi';
   $('sideUserName').textContent=state.settings.userName;$('sideAvatar').textContent=(state.settings.userName||'P')[0].toUpperCase();
   $('fxRateLabel').textContent='USD/IDR '+rate().toLocaleString('id-ID');
   $('dashMonthLabel').textContent=fmtMonth(mk);
-  const months=last6();
+  const _isCurMonth=mk===monthKey();
+  if($('dashCashTitle'))$('dashCashTitle').textContent=_isCurMonth?'Arus Kas Bulan Ini':'Arus Kas - '+fmtMonth(mk);
+  if($('dashCashMonth'))$('dashCashMonth').value=mk;
+  if($('dashCashNext')){$('dashCashNext').disabled=_isCurMonth;$('dashCashNext').classList.toggle('opacity-40',_isCurMonth);$('dashCashNext').classList.toggle('pointer-events-none',_isCurMonth)}
+  if($('dashCashBackWrap'))$('dashCashBackWrap').classList.toggle('hidden',_isCurMonth);
+  const months=last6Ending(mk);
+  const nwMonths=last6();
   const prev=monthSums(months[4].key);
   const delta=(m.income-m.expense)-(prev.income-prev.expense);
-  $('heroNetWorthDelta').innerHTML=(net>=0?'▲ ':'▼ ')+fmtShort(net)+' arus bersih bulan ini'+(prev.income||prev.expense?` <span class="text-slate-400">(${delta>=0?'+':'−'}${fmtShort(Math.abs(delta))} vs bulan lalu)</span>`:'');
+  $('heroNetWorthDelta').innerHTML=(net>=0?'▲ ':'▼ ')+fmtShort(net)+(_isCurMonth?' arus bersih bulan ini':' arus bersih '+fmtMonth(mk))+(prev.income||prev.expense?` <span class="text-slate-400">(${delta>=0?'+':'−'}${fmtShort(Math.abs(delta))} vs bulan sebelumnya)</span>`:'');
+  $('heroNetWorthDelta').style.color=net<0?'#FDA4AF':'';
   $('sumIncome').textContent=fmtIDR(m.income);
   $('sumExpense').textContent=fmtIDR(m.expense);
   $('sumNet').textContent=(net>=0?'+':'−')+fmtShort(Math.abs(net));
   $('sumNet').className='font-display font-extrabold text-lg '+(net>=0?'text-emerald-600':'text-rose-600');
   $('sumSaveRate').textContent=pct(Math.max(0,net),m.income)+'% dari pemasukan';
   $('saveRateBar').style.width=Math.min(100,pct(Math.max(0,net),m.income))+'%';
+  if($('dashCashIncSub'))$('dashCashIncSub').textContent=m.txs.filter(x=>x.type==='income').length+' transaksi masuk';
+  if($('dashCashExpSub'))$('dashCashExpSub').textContent=m.txs.filter(x=>x.type==='expense').length+' transaksi keluar';
+  if($('dashCashTopCat')){
+    const _expByCat={};m.txs.filter(x=>x.type==='expense').forEach(x=>{const c=catById(x.categoryId);const n=c?c.name:'Lainnya';_expByCat[n]=(_expByCat[n]||0)+x.amount});
+    const _top=Object.entries(_expByCat).sort((a,b)=>b[1]-a[1])[0];
+    $('dashCashTopCat').textContent=_top?('Pengeluaran terbesar: '+_top[0]+' '+fmtShort(_top[1])):'Belum ada pengeluaran pada periode ini';
+  }
 
   // networth trend approx: current minus future cashflow after each month-end
-  const series=months.map((mo,i)=>{const after=months.slice(i+1).reduce((s,x)=>{const s2=monthSums(x.key);return s+(s2.income-s2.expense)},0);return t.netWorth-after});
+  const series=nwMonths.map((mo,i)=>{const after=nwMonths.slice(i+1).reduce((s,x)=>{const s2=monthSums(x.key);return s+(s2.income-s2.expense)},0);return t.netWorth-after});
   $('heroSparkLabel').textContent=fmtShort(series[0])+' → '+fmtShort(series[5]);
-  makeChart('sparkChart',{type:'line',data:{labels:months.map(x=>x.label),datasets:[{data:series,borderColor:'#2DD4BF',backgroundColor:'rgba(45,212,191,.18)',fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#2DD4BF',borderWidth:2.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtIDR(c.parsed.y)}}},scales:{x:{grid:{display:false},border:{display:false},ticks:{color:'#7DD3C8'}},y:{display:false}}}});
+  makeChart('sparkChart',{type:'line',data:{labels:nwMonths.map(x=>x.label),datasets:[{data:series,borderColor:'#2DD4BF',backgroundColor:'rgba(45,212,191,.18)',fill:true,tension:.4,pointRadius:3,pointBackgroundColor:'#2DD4BF',borderWidth:2.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtIDR(c.parsed.y)}}},scales:{x:{grid:{display:false},border:{display:false},ticks:{color:'#7DD3C8'}},y:{display:false}}}});
 
   // cashflow
   makeChart('cashflowChart',{data:{labels:months.map(x=>x.label),datasets:[
@@ -454,7 +474,7 @@ function renderAll(){
   else if(currentPage==='categories')renderCategories();
   else if(currentPage==='settings')renderSettings();
   // refresh side wealth always
-  const t=totals();$('sideNetWorth').textContent=fmtShort(t.netWorth);
+  const t=totals();$('sideNetWorth').textContent=fmtShort(t.netWorth);$('sideNetWorth').style.color=t.netWorth<0?'#FDA4AF':'';
   $('sideNetWorthSub').textContent='dari '+state.accounts.length+' rekening · '+state.holdings.length+' investasi';
 }
 
@@ -946,7 +966,7 @@ function renderReport(){
     const inP=d=>d.date>=P.from&&d.date<=P.to;
     if($('repPLabel'))$('repPLabel').textContent=P.label+' ('+fmtDate(P.from)+' s.d. '+fmtDate(P.to)+')';
     if($('repPOpen'))$('repPOpen').textContent=fmtIDR(openNW);
-    if($('repPClose'))$('repPClose').textContent=fmtIDR(closeNW);
+    if($('repPClose')){$('repPClose').textContent=fmtIDR(closeNW);$('repPClose').style.color=closeNW<0?'#E11D48':''}
     if($('repPChange')){$('repPChange').textContent=(ch>=0?'+':'-')+fmtIDR(Math.abs(ch))+(openNW?' ('+(ch/Math.abs(openNW)*100).toFixed(1)+'%)':'');$('repPChange').className='font-display font-extrabold text-lg '+(ch>=0?'text-emerald-600':'text-rose-600')}
     if($('repPInfo'))$('repPInfo').textContent=state.transactions.filter(inP).length+' transaksi - '+state.investTx.filter(t=>inP(t)&&t.type==='buy').length+' beli - '+state.investTx.filter(t=>inP(t)&&t.type==='sell').length+' jual - '+state.dividends.filter(inP).length+' dividen';
   }catch(e){console.error('renderReport',e)}
@@ -1012,7 +1032,7 @@ async function generatePDF(){
       ['Dividen diterima, net (setara Rp)',fmtIDR(divNetIDR)],
       ['Pembelian investasi, total biaya (Rp)',fmtIDR(buyTotalIDR)],
       ['Hasil penjualan/pencairan investasi (Rp)',fmtIDR(sellTotalIDR)],
-    ],{columnStyles:{0:{fontStyle:'bold',cellWidth:95}}});
+    ],{columnStyles:{0:{fontStyle:'bold',cellWidth:95}},didParseCell:function(data){if(data.section==='body'&&data.row.index===2&&data.column.index===1){const raw=String(data.cell.raw||'');data.cell.styles.textColor=raw.indexOf('+')===0?[5,150,105]:(raw.indexOf('-')===0?[225,29,72]:[0,0,0])}}});
 
     sectionTitle('2. Posisi Keuangan per '+fmtDate(P.to));
     const sumContrib=accRows.reduce((s,r)=>s+r.contrib,0);
@@ -1401,7 +1421,7 @@ async function saveChangePassword(e){
 
 
 /* ================= MODALS ================= */
-let editingTx=null,editingAcc=null,editingHold=null,editingCat=null,editingDiv=null,editingLiq=null,holdingMode='new',editingInvTx=null,editingGoal=null,txFormType='expense',selectedProvider=0;
+let dashCashMonth='',editingTx=null,editingAcc=null,editingHold=null,editingCat=null,editingDiv=null,editingLiq=null,holdingMode='new',editingInvTx=null,editingGoal=null,txFormType='expense',selectedProvider=0;
 function showModal(paneId){document.querySelectorAll('.modal-pane').forEach(p=>p.classList.add('hidden'));$(paneId).classList.remove('hidden');$('modalWrap').classList.remove('hidden');$('modalWrap').classList.add('flex')}
 function closeModals(){if(_forcePwChange)return;$('modalWrap').classList.add('hidden');$('modalWrap').classList.remove('flex');editingTx=null;editingAcc=null;editingHold=null;editingDiv=null;editingLiq=null;editingInvTx=null;editingGoal=null}
 function setTxType(type){
@@ -1865,5 +1885,5 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModals()});
 Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,deleteBudget,deleteCategory,deleteDividend,deleteHolding,deleteInvestTxBuy,deleteLiquidation,deleteTx,editCategory,exportCSV,exportJSON,go,importCSV,importJSON,onDivAssetChange,onLiqHoldingChange,openAccount,openBudget,openBuyMore,openDividend,openHoldingMeta,openHoldingNew,openInvestTxEdit,openLiquidation,openTx,recalcDivPreview,recalcInvTxPreview,recalcLiqPreview,refreshFXBtn,renderTransactions,resetData,saveSettings,setDivCurrency,setLiqAllQty,setTxType,suggestHolding,updatePrices,wipeData});
 Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
 
-Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal});
+Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal,dashCashShift,dashCashSet,dashCashSetToday});
 Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility});

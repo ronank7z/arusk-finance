@@ -129,14 +129,22 @@ onMounted(async () => { await import('./legacy.js'); });
           <!-- Monthly summary -->
           <div class="flex flex-col gap-5">
             <div class="card p-6 flex-1">
-              <div class="flex items-center justify-between"><h3 class="font-bold">Arus Kas Bulan Ini</h3><span id="dashMonthLabel" class="badge bg-teal-50 text-teal-700"></span></div>
+              <div class="flex items-center justify-between"><h3 class="font-bold" id="dashCashTitle">Arus Kas Bulan Ini</h3><span id="dashMonthLabel" class="badge bg-teal-50 text-teal-700"></span></div>
+              <div class="flex items-center gap-2 mt-3">
+                <button class="btn-ghost !px-3 !py-1.5 text-[13px]" onclick="dashCashShift(-1)" aria-label="Bulan sebelumnya">‹</button>
+                <input id="dashCashMonth" type="month" class="input !w-[150px] !py-1.5" onchange="dashCashSet(this.value)">
+                <button id="dashCashNext" class="btn-ghost !px-3 !py-1.5 text-[13px]" onclick="dashCashShift(1)" aria-label="Bulan berikutnya">›</button>
+                <span id="dashCashBackWrap" class="hidden"><button class="text-[12px] font-bold text-teal-700 hover:underline" onclick="dashCashSetToday()">Kembali ke bulan ini</button></span>
+              </div>
               <div class="mt-5 space-y-4">
-                <div class="flex justify-between items-center"><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-black">↓</span><div><div class="text-[12px] text-slate-500 font-semibold">Pemasukan</div><div id="sumIncome" class="font-bold">—</div></div></div></div>
-                <div class="flex justify-between items-center"><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-black">↑</span><div><div class="text-[12px] text-slate-500 font-semibold">Pengeluaran</div><div id="sumExpense" class="font-bold">—</div></div></div></div>
+                <div class="flex justify-between items-center"><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-black">↓</span><div><div class="text-[12px] text-slate-500 font-semibold">Pemasukan</div><div id="sumIncome" class="font-bold">—</div><div id="dashCashIncSub" class="text-[11px] text-slate-400"></div></div></div></div>
+                <div class="flex justify-between items-center"><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-black">↑</span><div><div class="text-[12px] text-slate-500 font-semibold">Pengeluaran</div><div id="sumExpense" class="font-bold">—</div><div id="dashCashExpSub" class="text-[11px] text-slate-400"></div></div></div></div>
                 <div class="border-t border-dashed pt-4 flex justify-between items-center"><div class="text-[12px] text-slate-500 font-semibold">Selisih / Tabungan</div><div id="sumNet" class="font-display font-extrabold text-lg">—</div></div>
                 <div>
                   <div class="flex justify-between text-[12px] font-semibold"><span class="text-slate-500">Tingkat tabungan</span><span id="sumSaveRate"></span></div>
                   <div class="prog mt-2"><div id="saveRateBar" style="background:linear-gradient(90deg,#14B8A6,#0F766E);width:0%"></div></div>
+                <p id="dashCashTopCat" class="text-[12px] font-semibold text-slate-500"></p>
+                <p class="text-[11px] text-slate-400">Selisih positif = surplus (bisa ditabung/diinvestasikan); negatif = pengeluaran melebihi pemasukan bulan tersebut.</p>
                 </div>
               </div>
             </div>
