@@ -131,34 +131,51 @@ const store = db ? {
 
 /* ---------------- bootstrap user + migrasi data lama ---------------- */
 function ensureBootstrapUser() {
-  if (store.userCount() > 0) return;
   const username = normalizeUser(process.env.ARUSK_BOOTSTRAP_USER || 'ronank');
   if (!validUsername(username)) { console.warn('[arusku] ARUSK_BOOTSTRAP_USER tidak valid, memakai "ronank"'); }
   const bootUser = validUsername(username) ? username : 'ronank';
-  let password = process.env.ARUSK_BOOTSTRAP_PASSWORD || '';
-  let generated = false;
-  if (!password) { password = genPassword(); generated = true; }
-  const salt = newSalt();
-  store.createUser(bootUser, hashPassword(password, salt), salt, true);
-  console.warn(`[arusku] User bootstrap "${bootUser}" dibuat (password awal ${generated ? 'acak, lihat ' + BOOTSTRAP_FILE : 'dari env'}). Wajib diganti saat login pertama.`);
-  if (generated) {
-    try {
-      fs.writeFileSync(BOOTSTRAP_FILE, `username: ${bootUser}\npassword: ${password}\n\nGanti password ini setelah login pertama. File ini terhapus otomatis setelah password diubah.\n`, { mode: 0o600 });
-    } catch (e) { console.warn('[arusku] Gagal menulis bootstrap-password.txt:', e.message); }
+  if (!store.getUser(bootUser)) {
+    let password = process.env.ARUSK_BOOTSTRAP_PASSWORD || '';
+    let generated = false;
+    if (!password) { password = genPassword(); generated = true; }
+    const salt = newSalt();
+    store.createUser(bootUser, hashPassword(password, salt), salt, true);
+    console.warn(`[arusku] User bootstrap "${bootUser}" dibuat (password awal ${generated ? 'acak, lihat ' + BOOTSTRAP_FILE : 'dari env'}). Wajib diganti saat login pertama.`);
+    if (generated) {
+      try {
+        fs.writeFileSync(BOOTSTRAP_FILE, `username: ${bootUser}\npassword: ${password}\n\nGanti password ini setelah login pertama. File ini terhapus otomatis setelah password diubah.\n`, { mode: 0o600 });
+      } catch (e) { console.warn('[arusku] Gagal menulis bootstrap-password.txt:', e.message); }
+    }
   }
-  // pindahkan data pra-auth ke user bootstrap
+  // Migrasi data pra-auth (app_state/state.json lama) ke user bootstrap — idempoten, jalan tiap boot.
+  // Tidak pernah menimpa state user yang sudah ada: bila sudah terisi, data lama hanya dibackup ke file.
   try {
     if (db) {
       const hasLegacy = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='app_state'").get();
       if (hasLegacy) {
         const row = db.prepare('SELECT state FROM app_state WHERE id = 1').get();
-        if (row) { store.putState(bootUser, JSON.parse(row.state)); db.prepare('DELETE FROM app_state WHERE id = 1').run(); console.log('[arusku] Data lama (app_state) dimigrasi ke user bootstrap.'); }
+        if (row) {
+          if (store.getState(bootUser).exists) {
+            const bak = path.join(DATA_DIR, 'legacy-app-state-backup.json');
+            if (!fs.existsSync(bak)) fs.writeFileSync(bak, row.state);
+            console.warn('[arusku] app_state lama ditemukan tapi state user sudah ada — TIDAK ditimpa, backup di legacy-app-state-backup.json');
+          } else {
+            store.putState(bootUser, JSON.parse(row.state));
+            console.log('[arusku] Data lama (app_state) dimigrasi ke user bootstrap.');
+          }
+          db.prepare('DELETE FROM app_state WHERE id = 1').run();
+        }
       }
     } else if (fs.existsSync(JSON_FILE)) {
       const legacy = JSON.parse(fs.readFileSync(JSON_FILE, 'utf8'));
-      store.putState(bootUser, legacy);
-      fs.renameSync(JSON_FILE, JSON_FILE + '.migrated');
-      console.log('[arusku] Data lama (state.json) dimigrasi ke user bootstrap.');
+      if (store.getState(bootUser).exists) {
+        fs.renameSync(JSON_FILE, JSON_FILE + '.legacy-backup');
+        console.warn('[arusku] state.json lama ditemukan tapi state user sudah ada — TIDAK ditimpa, disimpan sebagai state.json.legacy-backup');
+      } else {
+        store.putState(bootUser, legacy);
+        fs.renameSync(JSON_FILE, JSON_FILE + '.migrated');
+        console.log('[arusku] Data lama (state.json) dimigrasi ke user bootstrap.');
+      }
     }
   } catch (e) { console.warn('[arusku] Migrasi data lama gagal:', e.message); }
 }
