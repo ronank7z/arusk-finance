@@ -4,6 +4,10 @@ name: arusk
 
 services:
   arusk:
+    # Image dari GHCR (di-build otomatis oleh GitHub Actions tiap push ke main).
+    # Di server cukup: docker compose pull && docker compose up -d
+    image: ghcr.io/ronank7z/arusk-finance:latest
+    pull_policy: always
     build: .
     container_name: arusk
     restart: unless-stopped
