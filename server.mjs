@@ -200,15 +200,19 @@ function setSessionCookie(res, username) {
 function clearSessionCookie(res) {
   res.setHeader('Set-Cookie', 'arusk_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0');
 }
-const loginAttempts = new Map();
-function rateLimited(req) {
+const loginFailures = new Map();
+const registerAttempts = new Map();
+function _recent(map, req, windowMs) {
   const ip = req.socket.remoteAddress || 'unknown';
   const now = Date.now();
-  const arr = (loginAttempts.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
-  arr.push(now);
-  loginAttempts.set(ip, arr);
-  return arr.length > 10;
+  const arr = (map.get(ip) || []).filter((t) => now - t < windowMs);
+  map.set(ip, arr);
+  return { ip, arr, now };
 }
+function loginRateLimited(req) { return _recent(loginFailures, req, 10 * 60 * 1000).arr.length >= 10; }
+function recordLoginFailure(req) { const r = _recent(loginFailures, req, 10 * 60 * 1000); r.arr.push(r.now); loginFailures.set(r.ip, r.arr); }
+function clearLoginFailures(req) { loginFailures.delete(req.socket.remoteAddress || 'unknown'); }
+function registerRateLimited(req) { const r = _recent(registerAttempts, req, 10 * 60 * 1000); r.arr.push(r.now); registerAttempts.set(r.ip, r.arr); return r.arr.length > 20; }
 
 function serveFile(res, urlPath) {
   const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
@@ -229,7 +233,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, app: 'arusk-mvp', version: '0.3.0', authRequired: true, storage, dbPath: storagePath, uptimeSec: Math.round((Date.now() - startedAt) / 1000) });
     }
     if (url.pathname === '/api/auth/register' && req.method === 'POST') {
-      if (rateLimited(req)) return sendJson(res, 429, { error: 'Terlalu banyak percobaan. Coba lagi nanti.' });
+      if (registerRateLimited(req)) return sendJson(res, 429, { error: 'Terlalu banyak percobaan. Coba lagi nanti.' });
       const body = await readBody(req).catch(() => ({}));
       const username = normalizeUser(body.username);
       const password = String(body.password || '');
@@ -242,13 +246,15 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, username, mustChangePassword: false });
     }
     if (url.pathname === '/api/auth/login' && req.method === 'POST') {
-      if (rateLimited(req)) return sendJson(res, 429, { error: 'Terlalu banyak percobaan. Coba lagi nanti.' });
+      if (loginRateLimited(req)) return sendJson(res, 429, { error: 'Terlalu banyak percobaan gagal. Coba lagi dalam beberapa menit.' });
       const body = await readBody(req).catch(() => ({}));
       const username = normalizeUser(body.username);
       const user = store.getUser(username);
       if (!user || !verifyPassword(body.password || '', user.salt, user.pass_hash)) {
+        recordLoginFailure(req);
         return sendJson(res, 401, { error: 'Username atau password salah.' });
       }
+      clearLoginFailures(req);
       setSessionCookie(res, username);
       return sendJson(res, 200, { ok: true, username, mustChangePassword: !!user.must_change });
     }

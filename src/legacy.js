@@ -1362,6 +1362,16 @@ async function doLogout(){
   try{localStorage.removeItem(KEY)}catch(_e){}
   location.reload();
 }
+function togglePwVisibility(btn){
+  const inp=btn.parentElement.querySelector('input');if(!inp)return;
+  const show=inp.type==='password';
+  inp.type=show?'text':'password';
+  const on=btn.querySelector('.eye-on'),off=btn.querySelector('.eye-off');
+  if(on)on.classList.toggle('hidden',show);
+  if(off)off.classList.toggle('hidden',!show);
+  btn.setAttribute('aria-label',show?'Sembunyikan password':'Tampilkan password');
+  inp.focus();
+}
 function openChangePassword(){
   if($('pwCurrent'))$('pwCurrent').value='';
   if($('pwNew'))$('pwNew').value='';
@@ -1826,4 +1836,4 @@ Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,del
 Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
 
 Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal});
-Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI});
+Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility});
