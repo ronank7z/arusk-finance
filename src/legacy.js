@@ -1591,8 +1591,9 @@ function deleteAccount(id){
 function fillHoldAccounts(){$('holdAccount').innerHTML=state.accounts.filter(a=>!isLiab(a)).map(a=>`<option value="${a.id}">${esc(a.name)} — ${fmtShort(a.balance)}</option>`).join('')}
 function applyHoldingMode(){
   const isNew=holdingMode==='new',isMore=holdingMode==='more',isMeta=holdingMode==='meta';
-  $('holdTicker').disabled=!isNew;$('holdMarket').disabled=!isNew;$('holdName').disabled=isMeta;$('holdCurrency').disabled=!isNew;
+  $('holdTicker').disabled=false;$('holdMarket').disabled=!isNew;$('holdName').disabled=isMeta;$('holdCurrency').disabled=true;
   $('holdQty').disabled=isMeta;$('holdAvg').disabled=isMeta;
+  $('holdQty').readOnly=isMeta;$('holdAvg').readOnly=isMeta;$('holdCurrency').readOnly=true;
   $('holdDateRow').style.display=isMeta?'none':'grid';
   $('holdFeeRow').style.display=isMeta?'none':'block';
   $('holdFeeLabel').textContent='Biaya / Fee Beli ('+($('holdCurrency').value==='USD'?'US $':'Rp')+')';
@@ -1600,11 +1601,11 @@ function applyHoldingMode(){
   $('holdAccountRow').style.display=(!isMeta&&$('holdCreateTx').checked)?'block':'none';
   $('holdCurrentRow').style.display=isMore?'none':'block';
   $('holdCurrentLabel').textContent=isMeta?'Harga Manual per Unit (NAB / harga kini)':'Harga Terkini per Unit';
-  $('holdQtyLabel').textContent=isMeta?'Jumlah Dimiliki (dari riwayat transaksi)':'Jumlah Beli (lembar/unit/gram/koin)';
+  $('holdQtyLabel').textContent=isMeta?'Jumlah Dimiliki (terkunci, dari riwayat transaksi)':'Jumlah Beli (lembar/unit/gram/koin)';
   $('holdSaveBtn').textContent=isNew?'Simpan Pembelian':isMore?'Catat Pembelian':'Simpan Perubahan';
   const _noTick=isNoTickerMarket($('holdMarket').value);
   $('holdTicker').required=!_noTick;
-  $('holdTickerLabel').textContent=_noTick?'Ticker (tidak ada — kosongkan)':'Kode / Ticker';
+  $('holdTickerLabel').textContent=(_noTick?'Ticker (tidak ada — opsional)':'Kode / Ticker')+(isMeta?' · bisa diedit':'');
   $('holdTicker').placeholder=_noTick?'Tanpa ticker — reksa dana / pasar uang':'BBCA / AAPL / BTC';
   $('holdExistHint').classList.toggle('hidden',!isNew||$('holdExistHint').classList.contains('hidden')===false&&!isNew);
   if(!isNew)$('holdExistHint').classList.add('hidden');
@@ -1644,7 +1645,7 @@ function openHoldingMeta(id){
   $('holdQty').value=hh.quantity;$('holdAvg').value=hh.avgPrice;$('holdCurrent').value=hh.currentPrice;$('holdFee').value=0;$('holdDate').value=todayISO();$('holdNote').value='';
   fillHoldAccounts();
   applyHoldingMode();
-  $('holdModeInfo').innerHTML='Jumlah & harga rata-rata berasal dari <b>riwayat transaksi</b> dan tidak diedit langsung — gunakan <b>＋Beli</b> untuk menambah posisi dan <b>Cairkan</b> untuk menjual. Di sini hanya nama dan harga manual (mis. NAB reksa dana).';
+  $('holdModeInfo').innerHTML='<b>Ticker &amp; nama</b> adalah metadata dan bisa diedit di sini. <b>Mata uang</b> dan <b>jumlah posisi</b> terkunci karena berasal dari <b>riwayat transaksi</b> — gunakan <b>＋Beli</b> untuk menambah dan <b>Cairkan</b> untuk menjual. Harga manual (mis. NAB RDPU/RDPT) juga bisa diubah.';
   $('holdPriceLabel').textContent='Harga Rata-rata Beli ('+(hh.currency==='USD'?'US $':'Rp')+')';
   showModal('formHolding');
 }
@@ -1671,10 +1672,22 @@ function saveHolding(e){
   e.preventDefault();
   if(holdingMode==='meta'){
     const hh=holdById(editingHold);if(!hh)return false;
+    let newTicker=$('holdTicker').value.trim().toUpperCase();
+    if(!newTicker&&!isNoTickerMarket(hh.market)){toast('Ticker wajib untuk kategori '+hh.market+'.',false);return false}
+    if(newTicker&&state.holdings.some(x=>x.id!==hh.id&&x.market===hh.market&&x.ticker===newTicker)){toast('Ticker '+newTicker+' sudah dipakai posisi lain pada kategori '+hh.market+'.',false);return false}
+    const oldTicker=hh.ticker;
+    hh.ticker=newTicker;
     hh.name=$('holdName').value.trim()||hh.name;
+    if(newTicker!==oldTicker){
+      state.investTx.filter(t=>t.holdingId===hh.id).forEach(t=>{t.ticker=newTicker;t.name=hh.name});
+      state.liquidations.filter(l=>l.holdingId===hh.id).forEach(l=>{l.ticker=newTicker;l.name=hh.name});
+      state.dividends.filter(d=>d.holdingId===hh.id).forEach(d=>{d.ticker=newTicker;d.name=hh.name});
+    }
     const cp=Number($('holdCurrent').value);
     if(cp>0){hh.currentPrice=cp;hh.priceSource='Manual';hh.priceUpdatedAt=new Date().toISOString()}
-    save();closeModals();renderAll();toast('Info '+hh.ticker+' diperbarui. Jumlah & rata-rata tetap berasal dari riwayat transaksi.');return false;
+    save();closeModals();renderAll();
+    toast('Metadata '+holdCode(hh)+' diperbarui'+(newTicker!==oldTicker?' (ticker & riwayat tersinkron)':'')+'. Mata uang & jumlah tetap dari riwayat transaksi.');
+    return false;
   }
   const qty=Number($('holdQty').value)||0,price=Number($('holdAvg').value)||0,fee=Number($('holdFee').value)||0;
   if(qty<=0||price<0){toast('Jumlah beli harus lebih dari 0 dan harga beli tidak negatif.',false);return false}
