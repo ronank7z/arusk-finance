@@ -405,23 +405,25 @@ function renderBudgets(){
 
 /* ================= RENDER: INVESTMENTS ================= */
 window.invTab='All';
-function customMarkets(){return Array.isArray(state.instrumentCategories)?state.instrumentCategories:[]}
-function allMarkets(){
-  const custom=customMarkets().map(c=>c.name).filter(n=>!DEFAULT_MARKETS.includes(n));
+function customMarkets(s){const st=s||state;return Array.isArray(st.instrumentCategories)?st.instrumentCategories:[]}
+function allMarkets(s){
+  const custom=customMarkets(s).map(c=>c.name).filter(n=>!DEFAULT_MARKETS.includes(n));
   return DEFAULT_MARKETS.concat(custom);
 }
-function INV_TABS(){return ['All'].concat(allMarkets().concat(state.holdings.map(h=>h.market)).filter((v,i,a)=>v&&a.indexOf(v)===i))}
-function INV_LABELS(k){if(k==='All')return'Semua';const c=customMarkets().find(x=>x.name===k);return (c&&c.label)||DEFAULT_MARKET_LABELS[k]||k}
-function INV_COLORS(k){const c=customMarkets().find(x=>x.name===k);return (c&&c.color)||DEFAULT_MARKET_COLORS[k]||'#64748B'}
-function isNoTickerMarket(m){return NO_TICKER_MARKETS.includes(m)||!!(customMarkets().find(c=>c.name===m)||{}).noTicker}
-function isManualPriceMarket(m){return ['RDPU','RDPT','SBN'].includes(m)||!!(customMarkets().find(c=>c.name===m)||{}).manualPrice}
-function normalizeMarkets(){
+function INV_TABS(s){const st=s||state;return ['All'].concat(allMarkets(st).concat((st.holdings||[]).map(h=>h.market)).filter((v,i,a)=>v&&a.indexOf(v)===i))}
+function INV_LABELS(k,s){if(k==='All')return'Semua';const c=customMarkets(s).find(x=>x.name===k);return (c&&c.label)||DEFAULT_MARKET_LABELS[k]||k}
+function INV_COLORS(k,s){const c=customMarkets(s).find(x=>x.name===k);return (c&&c.color)||DEFAULT_MARKET_COLORS[k]||'#64748B'}
+function isNoTickerMarket(m,s){return NO_TICKER_MARKETS.includes(m)||!!(customMarkets(s).find(c=>c.name===m)||{}).noTicker}
+function isManualPriceMarket(m,s){return ['RDPU','RDPT','SBN'].includes(m)||!!(customMarkets(s).find(c=>c.name===m)||{}).manualPrice}
+function normalizeMarkets(target){
+  const s=target||state;
   const map={'Money Market':'RDPU','Reksa Dana':'RDPT'};
   const fix=v=>map[v]||v;
-  state.holdings.forEach(h=>{h.market=fix(h.market)});
-  state.investTx.forEach(t=>{t.market=fix(t.market)});
-  state.liquidations.forEach(l=>{l.market=fix(l.market)});
-  state.instrumentCategories=(state.instrumentCategories||[]).filter(c=>c&&c.name&&!DEFAULT_MARKETS.includes(c.name));
+  (s.holdings||[]).forEach(h=>{h.market=fix(h.market)});
+  (s.investTx||[]).forEach(t=>{t.market=fix(t.market)});
+  (s.liquidations||[]).forEach(l=>{l.market=fix(l.market)});
+  s.instrumentCategories=(s.instrumentCategories||[]).filter(c=>c&&c.name&&!DEFAULT_MARKETS.includes(c.name));
+  return s;
 }
 function renderInvestments(){
   const _lu=$('invUpdatedLabel'); if(_lu){const _last=state.settings.priceUpdatedAt||state.holdings.reduce((mx,hh)=>hh.priceUpdatedAt&&hh.priceUpdatedAt>mx?hh.priceUpdatedAt:mx,''); _lu.textContent=_last?('Harga terakhir diperbarui: '+new Date(_last).toLocaleString('id-ID')+' · Yahoo Finance & CoinGecko (online)'):'Klik “Ambil Harga Real-Time” untuk menarik harga IDX/AS & kripto dari internet.'}
