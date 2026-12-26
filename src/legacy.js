@@ -1359,7 +1359,7 @@ async function doLogin(e){
     const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({username,password})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(j.error||'Gagal masuk');
-    try{localStorage.removeItem(KEY)}catch(_e){}
+    try{Object.keys(localStorage).filter(k=>k.startsWith('arusku_finance_')).forEach(k=>localStorage.removeItem(k))}catch(_e){}
     location.reload();
   }catch(err){authShowError(err.message||'Gagal masuk')}
   return false;
@@ -1372,14 +1372,14 @@ async function doRegister(e){
     const r=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({username,password})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(j.error||'Gagal mendaftar');
-    try{localStorage.removeItem(KEY)}catch(_e){}
+    try{Object.keys(localStorage).filter(k=>k.startsWith('arusku_finance_')).forEach(k=>localStorage.removeItem(k))}catch(_e){}
     location.reload();
   }catch(err){authShowError(err.message||'Gagal mendaftar')}
   return false;
 }
 async function doLogout(){
   try{await fetch('/api/auth/logout',{method:'POST',credentials:'include'})}catch(_e){}
-  try{localStorage.removeItem(KEY)}catch(_e){}
+  try{Object.keys(localStorage).filter(k=>k.startsWith('arusku_finance_')).forEach(k=>localStorage.removeItem(k))}catch(_e){}
   location.reload();
 }
 function togglePwVisibility(btn){
@@ -1860,20 +1860,25 @@ if(location.protocol.startsWith('http')){
     _currentUser=me.username;updateAuthUI(me);
     const lbl=$('storageModeLabel');if(lbl)lbl.textContent='Tersimpan di SQLite server lokal MVP';
     return fetch('/api/state',{credentials:'include'}).then(r=>r.ok?r.json():Promise.reject(new Error('no api'))).then(srv=>{
-      const _srvSt=(srv&&srv.exists)?srv.state:null;
-      const _srvHas=!!(_srvSt&&((_srvSt.accounts||[]).length||(_srvSt.transactions||[]).length||(_srvSt.holdings||[]).length));
-      const _locHas=!!((state.accounts||[]).length||(state.transactions||[]).length||(state.holdings||[]).length);
-      if(_srvSt&&(_srvHas||!_locHas)){
-        state=_srvSt;
-        if(!Array.isArray(state.dividends))state.dividends=[];
-        if(!Array.isArray(state.liquidations))state.liquidations=[];
-        if(!Array.isArray(state.goals))state.goals=[];
-        if(!Array.isArray(state.allocations))state.allocations=[];
-        if(!state.settings)state.settings={userName:'Pengguna',usdRate:16200,budgetMonth:monthKey(),divCurrency:'USD'};
-        if(!state.settings.divCurrency)state.settings.divCurrency='USD';
-        migrateInvestments();
-      }
-      save();buildNav();renderAll();
+      // SUMBER KEBENARAN MUTLAK = server, sesuai user yang sedang login.
+      // Jangan pernah memakai localStorage antar-akun: user baru HARUS mulai kosong,
+      // dan tidak boleh mengunggah sisa state akun lain ke akunnya sendiri.
+      const _srvSt=(srv&&srv.exists&&srv.state)?srv.state:freshState();
+      state=_srvSt;
+      if(!Array.isArray(state.dividends))state.dividends=[];
+      if(!Array.isArray(state.liquidations))state.liquidations=[];
+      if(!Array.isArray(state.goals))state.goals=[];
+      if(!Array.isArray(state.allocations))state.allocations=[];
+      if(!Array.isArray(state.holdings))state.holdings=[];
+      if(!Array.isArray(state.budgets))state.budgets=[];
+      if(!Array.isArray(state.investTx))state.investTx=[];
+      if(!Array.isArray(state.categories)||!state.categories.length)state.categories=freshState().categories;
+      if(!state.settings)state.settings={userName:me.username,usdRate:16200,budgetMonth:monthKey(),divCurrency:'USD'};
+      if(!state.settings.divCurrency)state.settings.divCurrency='USD';
+      migrateInvestments();
+      try{localStorage.setItem(KEY,JSON.stringify(state))}catch(_e){}
+      if(!srv||!srv.exists){fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(state)}).catch(()=>{})}
+      buildNav();renderAll();
       if(me.mustChangePassword){_forcePwChange=true;openChangePassword();}
     });
   }).catch(()=>{/* belum login: layar auth tetap tampil, layout tetap tersembunyi */});
@@ -1886,4 +1891,4 @@ Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,del
 Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
 
 Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal,dashCashShift,dashCashSet,dashCashSetToday});
-Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility});
+Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange})});
