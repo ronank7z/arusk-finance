@@ -287,6 +287,14 @@ onMounted(async () => { await import('./legacy.js'); });
           <div class="table-scroll w-full overflow-x-auto mt-2"><table class="w-full min-w-[920px]"><thead><tr class="bg-slate-50/70 whitespace-nowrap"><th>Tanggal</th><th>Aset</th><th class="!text-right">Jumlah</th><th class="!text-right">Harga Jual</th><th class="!text-right">Hasil Penjualan</th><th class="!text-right">Realisasi Laba/Rugi</th><th></th></tr></thead><tbody id="liqTable"></tbody></table></div>
           <div id="liqEmpty" class="hidden text-center py-10 text-slate-400"><div class="font-semibold text-slate-600">Belum ada pencairan</div><p class="text-sm mt-1">Klik tombol “Cairkan” di baris investasi untuk menjual sebagian atau seluruh kepemilikan.</p></div>
         </div>
+        <div class="card p-6 mt-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div><h3 class="font-display font-extrabold text-lg">Kategori Instrumen Investasi</h3>
+            <p class="text-[12px] text-slate-500 mt-1">Atur kelas aset yang dipakai di form tambah investasi, tab filter, chart alokasi, dan pengecualian ticker. Kategori bawaan bisa dihapus bila tidak terpakai; kategori yang sedang dipakai investasi tidak bisa dihapus.</p></div>
+            <button onclick="openInstrumentCategory()" class="btn-primary text-[13px]">＋ Tambah Kategori Instrumen</button>
+          </div>
+          <div id="instrumentCategories" class="flex flex-wrap gap-2 mt-4"></div>
+        </div>
         <div class="card overflow-hidden min-w-0 mt-5">
           <div class="px-6 pt-5 pb-1 flex flex-wrap items-center justify-between gap-3">
             <div><h3 class="font-display font-extrabold text-lg">Riwayat Transaksi Investasi</h3>
@@ -525,7 +533,7 @@ onMounted(async () => { await import('./legacy.js'); });
       <div class="space-y-4">
         <div class="grid grid-cols-2 gap-3">
           <div><label class="label" id="holdTickerLabel">Kode / Ticker</label><input id="holdTicker" required class="input" list="tickerList" placeholder="BBCA / AAPL / BTC" oninput="suggestHolding()"></div>
-          <div><label class="label">Kelas Aset</label><select id="holdMarket" class="input" onchange="applyHoldingMode();suggestHolding()"><option>IDX</option><option>US</option><option>Money Market</option><option>Reksa Dana</option><option>SBN</option><option>Crypto</option><option>Gold</option></select></div>
+          <div><label class="label">Kelas Aset</label><button type="button" class="text-[11px] font-bold text-teal-700 hover:underline float-right" onclick="openInstrumentCategory()">＋ Kategori Baru</button><select id="holdMarket" class="input" onchange="applyHoldingMode();suggestHolding()"><option>IDX</option><option>US</option><option>RDPU</option><option>RDPT</option><option>SBN</option><option>Crypto</option><option>Gold</option></select></div>
         </div>
         <div id="holdExistHint" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-[12px] text-amber-800"></div>
         <div id="holdModeInfo" class="hidden rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-[12px] text-slate-600"></div>
@@ -598,6 +606,27 @@ onMounted(async () => { await import('./legacy.js'); });
         <div id="liqAccountRow" style="display:none"><label class="label">Masuk ke Rekening</label><select id="liqAccount" class="input"></select></div>
       </div>
       <div class="flex gap-3 mt-7"><button type="button" onclick="closeModals()" class="btn-ghost flex-1">Batal</button><button id="liqSaveBtn" class="btn-primary flex-1">Cairkan Sekarang</button></div>
+    </form>
+
+    <!-- Instrument Category -->
+    <form id="formInstrumentCat" class="modal-pane p-6 lg:p-8 hidden" onsubmit="return saveInstrumentCategory(event)">
+      <div class="flex justify-between items-center mb-5"><h3 id="instCatModalTitle" class="font-display font-extrabold text-xl">Tambah Kategori Instrumen</h3><button type="button" onclick="closeModals()" class="text-2xl text-slate-400 hover:text-slate-700 leading-none">×</button></div>
+      <div class="space-y-4">
+        <div><label class="label">Nama Kategori</label><input id="instCatName" required class="input" placeholder="mis. Obligasi Korporasi, REITs, Private Equity, Efek Syariah…"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="label">Label Tampilan (opsional)</label><input id="instCatLabel" class="input" placeholder="mis. Obligasi Korporasi"></div>
+          <div><label class="label">Warna</label><input id="instCatColor" type="color" class="input !p-1 h-[44px]" value="#0F766E"></div>
+        </div>
+        <label class="flex items-center gap-3 rounded-2xl border border-slate-200 px-4 py-3 cursor-pointer hover:border-teal-500">
+          <input id="instCatNoTicker" type="checkbox" class="w-4 h-4 accent-teal-700">
+          <span class="text-[13px]"><b>Tanpa Ticker</b> — identitas investasi memakai nama produk (seperti RDPU/RDPT, cocok untuk reksa dana, dana kelolaan, obligasi tanpa kode)</span>
+        </label>
+        <label class="flex items-center gap-3 rounded-2xl border border-slate-200 px-4 py-3 cursor-pointer hover:border-teal-500">
+          <input id="instCatManualPrice" type="checkbox" class="w-4 h-4 accent-teal-700" checked>
+          <span class="text-[13px]"><b>Harga Manual (tidak diambil online)</b> — harga/NAB diisi sendiri (aktif otomatis untuk RDPU/RDPT/SBN)</span>
+        </label>
+      </div>
+      <div class="flex gap-3 mt-7"><button type="button" onclick="closeModals()" class="btn-ghost flex-1">Batal</button><button class="btn-primary flex-1">Simpan Kategori</button></div>
     </form>
 
     <!-- Investment Goal -->

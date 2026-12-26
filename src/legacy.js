@@ -13,7 +13,10 @@ const daysAgoISO=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFul
 const fmtDate=iso=>{try{return new Date(iso+'T00:00:00').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}catch(e){return iso}};
 const fmtMonth=key=>{try{return new Date(key+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'})}catch(e){return key}};
 const pct=(a,b)=>b?Math.round(a/b*100):0;
-const NO_TICKER_MARKETS=['Money Market','Reksa Dana'];
+const DEFAULT_MARKETS=['IDX','US','RDPU','RDPT','SBN','Crypto','Gold'];
+const DEFAULT_MARKET_LABELS={IDX:'Saham IDX 🇮🇩',US:'Saham AS 🇺🇸',RDPU:'RDPU (Pasar Uang)',RDPT:'RDPT (Pendapatan Tetap)',SBN:'SBN / Obligasi',Crypto:'Kripto',Gold:'Emas'};
+const DEFAULT_MARKET_COLORS={IDX:'#1D4ED8',US:'#7C3AED',RDPU:'#0D9488',RDPT:'#0284C7',SBN:'#DB2777',Crypto:'#F59E0B',Gold:'#CA8A04'};
+const NO_TICKER_MARKETS=['RDPU','RDPT'];
 function holdCode(o){if(o&&o.ticker)return o.ticker;const w=((o&&o.name)||'').trim().split(/\s+/).filter(Boolean);return w.length?w.map(x=>x[0]).join('').toUpperCase().slice(0,5):'—'}
 const normName=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
 /* --- Dividend display currency: USD default (US stocks native), IDR = converted at CURRENT rate --- */
@@ -129,6 +132,8 @@ if(!Array.isArray(state.dividends))state.dividends=[];
 if(!Array.isArray(state.liquidations))state.liquidations=[];
 if(!Array.isArray(state.goals))state.goals=[];
 if(!Array.isArray(state.allocations))state.allocations=[];
+if(!Array.isArray(state.instrumentCategories))state.instrumentCategories=[];
+normalizeMarkets();
 if(!state.settings.divCurrency)state.settings.divCurrency='USD';
 const catById=id=>state.categories.find(c=>c.id===id);
 const accById=id=>state.accounts.find(a=>a.id===id);
@@ -400,9 +405,24 @@ function renderBudgets(){
 
 /* ================= RENDER: INVESTMENTS ================= */
 window.invTab='All';
-const INV_TABS=['All','IDX','US','Money Market','Reksa Dana','SBN','Crypto','Gold'];
-const INV_LABELS={'All':'Semua','IDX':'Saham IDX 🇮🇩','US':'Saham AS 🇺🇸','Money Market':'Pasar Uang','Reksa Dana':'Reksa Dana','SBN':'SBN / Obligasi','Crypto':'Kripto','Gold':'Emas'};
-const INV_COLORS={'IDX':'#1D4ED8','US':'#7C3AED','Money Market':'#0D9488','Reksa Dana':'#0284C7','SBN':'#DB2777','Crypto':'#F59E0B','Gold':'#CA8A04'};
+function customMarkets(){return Array.isArray(state.instrumentCategories)?state.instrumentCategories:[]}
+function allMarkets(){
+  const custom=customMarkets().map(c=>c.name).filter(n=>!DEFAULT_MARKETS.includes(n));
+  return DEFAULT_MARKETS.concat(custom);
+}
+function INV_TABS(){return ['All'].concat(allMarkets().concat(state.holdings.map(h=>h.market)).filter((v,i,a)=>v&&a.indexOf(v)===i))}
+function INV_LABELS(k){if(k==='All')return'Semua';const c=customMarkets().find(x=>x.name===k);return (c&&c.label)||DEFAULT_MARKET_LABELS[k]||k}
+function INV_COLORS(k){const c=customMarkets().find(x=>x.name===k);return (c&&c.color)||DEFAULT_MARKET_COLORS[k]||'#64748B'}
+function isNoTickerMarket(m){return NO_TICKER_MARKETS.includes(m)||!!(customMarkets().find(c=>c.name===m)||{}).noTicker}
+function isManualPriceMarket(m){return ['RDPU','RDPT','SBN'].includes(m)||!!(customMarkets().find(c=>c.name===m)||{}).manualPrice}
+function normalizeMarkets(){
+  const map={'Money Market':'RDPU','Reksa Dana':'RDPT'};
+  const fix=v=>map[v]||v;
+  state.holdings.forEach(h=>{h.market=fix(h.market)});
+  state.investTx.forEach(t=>{t.market=fix(t.market)});
+  state.liquidations.forEach(l=>{l.market=fix(l.market)});
+  state.instrumentCategories=(state.instrumentCategories||[]).filter(c=>c&&c.name&&!DEFAULT_MARKETS.includes(c.name));
+}
 function renderInvestments(){
   const _lu=$('invUpdatedLabel'); if(_lu){const _last=state.settings.priceUpdatedAt||state.holdings.reduce((mx,hh)=>hh.priceUpdatedAt&&hh.priceUpdatedAt>mx?hh.priceUpdatedAt:mx,''); _lu.textContent=_last?('Harga terakhir diperbarui: '+new Date(_last).toLocaleString('id-ID')+' · Yahoo Finance & CoinGecko (online)'):'Klik “Ambil Harga Real-Time” untuk menarik harga IDX/AS & kripto dari internet.'}
   const t=totals();const pl=t.inv-t.cost;const plp=t.cost?pl/t.cost*100:0;
@@ -412,14 +432,15 @@ function renderInvestments(){
     card('TOTAL MODAL',fmtShort(t.cost),'Harga beli rata-rata terbayar','#334155')+
     card('PROFIT / LOSS',fmtShort(pl),plp.toFixed(2)+'% dari modal',pl>=0?'#059669':'#E11D48')+
     card('PANGSA DARI KEKAYAAN',pct(t.inv,t.assets+t.inv)+'%','aset diinvestasikan', '#0F766E');
-  $('invTabs').innerHTML=INV_TABS.map(tab=>`<button onclick="window.invTab='${tab}';renderInvestments()" class="chip ${window.invTab===tab?'active':''}">${INV_LABELS[tab]||tab}</button>`).join('');
+  $('invTabs').innerHTML=INV_TABS().map(tab=>`<button onclick="window.invTab='${tab}';renderInvestments()" class="chip ${window.invTab===tab?'active':''}">${INV_LABELS(tab)}</button>`).join('');
   let list=[...state.holdings].sort((a,b)=>holdValueIDR(b)-holdValueIDR(a));
-  if(invTab!=='All')list=list.filter(h=>h.market===invTab);
+  const _validTabs=INV_TABS();if(!_validTabs.includes(window.invTab))window.invTab='All';
+  if(window.invTab!=='All')list=list.filter(h=>h.market===window.invTab);
   $('invTable').innerHTML=list.map(h=>{
     const val=holdValueIDR(h),cost=holdCostIDR(h),p=val-cost,pp=cost?p/cost*100:0;
     return `<tr class="hover:bg-slate-50/70">
       <td><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center font-extrabold text-[10px] flex-shrink-0 px-1 text-center">${esc(holdCode(h))}</span><div><div class="font-semibold">${esc(h.name)}</div><div class="text-[12px] text-slate-400">${esc(holdCode(h))} · ${h.currency}${h.priceUpdatedAt?' · Online '+esc(h.priceSource||'')+' '+new Date(h.priceUpdatedAt).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):' · Harga manual'}</div></div></div></td>
-      <td><span class="badge" style="background:${(INV_COLORS[h.market]||'#64748B')}18;color:${INV_COLORS[h.market]||'#64748B'}">${esc(h.market)}</span></td>
+      <td><span class="badge" style="background:${INV_COLORS(h.market)}18;color:${INV_COLORS[h.market]||'#64748B'}">${esc(h.market)}</span></td>
       <td>${allocChipsHTML(h)}</td>
       <td class="!text-right whitespace-nowrap">${fmtNum(h.quantity)}</td>
       <td class="!text-right whitespace-nowrap text-slate-600">${h.currency==='USD'?fmtUSD(h.avgPrice):fmtIDR(h.avgPrice)}</td>
@@ -432,15 +453,15 @@ function renderInvestments(){
   // per-class allocation
   const byClass={};state.holdings.forEach(h=>{byClass[h.market]=(byClass[h.market]||0)+holdValueIDR(h)});
   const entries=Object.entries(byClass).sort((a,b)=>b[1]-a[1]);
-  makeChart('invAllocChart',{type:'doughnut',data:{labels:entries.map(e=>e[0]),datasets:[{data:entries.map(e=>e[1]),backgroundColor:entries.map(e=>INV_COLORS[e[0]]||'#94A3B8'),borderWidth:2,borderColor:'#fff',hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,cutout:'66%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmtShort(c.parsed)}}}}});
-  $('invAllocLegend').innerHTML=entries.map(([k,v])=>`<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${INV_COLORS[k]||'#94A3B8'}"></span><span class="flex-1 text-slate-600">${INV_LABELS[k]||k}</span><b>${fmtShort(v)}</b><span class="text-slate-400 w-10 text-right">${pct(v,t.inv)}%</span></div>`).join('')||'<span class="text-slate-400">Belum ada investasi</span>';
+  makeChart('invAllocChart',{type:'doughnut',data:{labels:entries.map(e=>e[0]),datasets:[{data:entries.map(e=>e[1]),backgroundColor:entries.map(e=>INV_COLORS(e[0])),borderWidth:2,borderColor:'#fff',hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,cutout:'66%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmtShort(c.parsed)}}}}});
+  $('invAllocLegend').innerHTML=entries.map(([k,v])=>`<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${INV_COLORS(k)}"></span><span class="flex-1 text-slate-600">${INV_LABELS(k)}</span><b>${fmtShort(v)}</b><span class="text-slate-400 w-10 text-right">${pct(v,t.inv)}%</span></div>`).join('')||'<span class="text-slate-400">Belum ada investasi</span>';
   // value vs cost per holding (top 8)
   const top8=[...state.holdings].sort((a,b)=>holdValueIDR(b)-holdValueIDR(a)).slice(0,8);
   makeChart('invChart',{data:{labels:top8.map(h=>h.ticker),datasets:[
     {type:'bar',label:'Modal',data:top8.map(h=>holdCostIDR(h)),backgroundColor:'#CBD5E1',borderRadius:6,barPercentage:.6,categoryPercentage:.8},
     {type:'bar',label:'Nilai Kini',data:top8.map(h=>holdValueIDR(h)),backgroundColor:'#7C3AED',borderRadius:6,barPercentage:.6,categoryPercentage:.8}
   ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',align:'end',labels:{boxWidth:12,usePointStyle:true}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+fmtIDR(c.parsed.y)}}},scales:{x:{grid:{display:false}},y:{ticks:{callback:v=>fmtShort(v)}}}}});
-  renderLiquidations();renderInvestTx();
+  renderLiquidations();renderInvestTx();renderInstrumentCategories();
 }
 
 /* ================= RENDER: CATEGORIES & SETTINGS ================= */
@@ -1420,6 +1441,65 @@ async function saveChangePassword(e){
 }
 
 
+/* ================= INSTRUMENT CATEGORIES ================= */
+function renderInstrumentCategories(){
+  const el=$('instrumentCategories');if(!el)return;
+  const sel=$('holdMarket');const cur=sel?sel.value:'';
+  if(sel){
+    sel.innerHTML=allMarkets().map(m=>`<option value="${esc(m)}">${esc(INV_LABELS(m))}</option>`).join('');
+    if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+  }
+  const used={};state.holdings.forEach(h=>{used[h.market]=(used[h.market]||0)+1});
+  el.innerHTML=allMarkets().map(m=>{
+    const c=customMarkets().find(x=>x.name===m);
+    const col=INV_COLORS(m);
+    return `<span class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-semibold">
+      <span class="w-2.5 h-2.5 rounded-full" style="background:${col}"></span>
+      <span>${esc(INV_LABELS(m))}</span>
+      ${used[m]?`<span class="text-slate-400 font-normal">${used[m]} aset</span>`:''}
+      ${c?`<button onclick="openInstrumentCategory('${esc(c.id)}')" class="text-teal-700 font-bold hover:underline ml-1">Ubah</button><button onclick="deleteInstrumentCategory('${esc(c.id)}')" class="text-rose-600 font-bold hover:underline">Hapus</button>`:''}
+    </span>`}).join('');
+}
+let editingInstrumentCat=null;
+function openInstrumentCategory(id){
+  editingInstrumentCat=id||null;
+  const c=id?customMarkets().find(x=>x.id===id):null;
+  $('instCatModalTitle').textContent=c?'Ubah Kategori Instrumen':'Tambah Kategori Instrumen';
+  $('instCatName').value=c?c.name:'';$('instCatLabel').value=c?(c.label||''):'';
+  $('instCatColor').value=c?(c.color||'#0F766E'):'#0F766E';
+  $('instCatNoTicker').checked=c?!!c.noTicker:false;
+  $('instCatManualPrice').checked=c?!!c.manualPrice:true;
+  $('instCatName').disabled=!!c;
+  showModal('formInstrumentCat');
+}
+function saveInstrumentCategory(e){
+  e.preventDefault();
+  let name=$('instCatName').value.trim();
+  if(!name){toast('Nama kategori wajib.',false);return false}
+  name=name.replace(/\\s+/g,' ');
+  if(DEFAULT_MARKETS.includes(name)){toast('Nama itu adalah kategori bawaan — tidak bisa ditambahkan/diubah.',false);return false}
+  const dup=customMarkets().find(c=>c.name.toLowerCase()===name.toLowerCase()&&c.id!==editingInstrumentCat);
+  if(dup){toast('Kategori dengan nama itu sudah ada.',false);return false}
+  const data={name,label:$('instCatLabel').value.trim()||name,color:$('instCatColor').value||'#0F766E',noTicker:$('instCatNoTicker').checked,manualPrice:$('instCatManualPrice').checked};
+  if(editingInstrumentCat){
+    const old=customMarkets().find(c=>c.id===editingInstrumentCat);
+    if(!old)return false;
+    const oldName=old.name;Object.assign(old,data);
+    if(oldName!==name){state.holdings.forEach(h=>{if(h.market===oldName)h.market=name});state.investTx.forEach(t=>{if(t.market===oldName)t.market=name});state.liquidations.forEach(l=>{if(l.market===oldName)l.market=name});if(window.invTab===oldName)window.invTab=name}
+  }else{
+    state.instrumentCategories.push({id:uid(),...data});
+  }
+  save();closeModals();renderAll();toast('Kategori instrumen <b>'+esc(name)+'</b> tersimpan.');return false;
+}
+function deleteInstrumentCategory(id){
+  const c=customMarkets().find(x=>x.id===id);if(!c)return;
+  const used=state.holdings.filter(h=>h.market===c.name).length;
+  if(used){toast('Kategori "'+c.name+'" masih dipakai '+used+' investasi — pindahkan dulu investasinya atau hapus investasinya.',false);return}
+  if(!confirm('Hapus kategori instrumen "'+c.name+'"?'))return;
+  state.instrumentCategories=state.instrumentCategories.filter(x=>x.id!==id);
+  if(window.invTab===c.name)window.invTab='All';
+  save();renderAll();toast('Kategori '+esc(c.name)+' dihapus.');
+}
 /* ================= MODALS ================= */
 let dashCashMonth='',editingTx=null,editingAcc=null,editingHold=null,editingCat=null,editingDiv=null,editingLiq=null,holdingMode='new',editingInvTx=null,editingGoal=null,txFormType='expense',selectedProvider=0;
 function showModal(paneId){document.querySelectorAll('.modal-pane').forEach(p=>p.classList.add('hidden'));$(paneId).classList.remove('hidden');$('modalWrap').classList.remove('hidden');$('modalWrap').classList.add('flex')}
@@ -1520,7 +1600,7 @@ function applyHoldingMode(){
   $('holdCurrentLabel').textContent=isMeta?'Harga Manual per Unit (NAB / harga kini)':'Harga Terkini per Unit';
   $('holdQtyLabel').textContent=isMeta?'Jumlah Dimiliki (dari riwayat transaksi)':'Jumlah Beli (lembar/unit/gram/koin)';
   $('holdSaveBtn').textContent=isNew?'Simpan Pembelian':isMore?'Catat Pembelian':'Simpan Perubahan';
-  const _noTick=NO_TICKER_MARKETS.includes($('holdMarket').value);
+  const _noTick=isNoTickerMarket($('holdMarket').value);
   $('holdTicker').required=!_noTick;
   $('holdTickerLabel').textContent=_noTick?'Ticker (tidak ada — kosongkan)':'Kode / Ticker';
   $('holdTicker').placeholder=_noTick?'Tanpa ticker — reksa dana / pasar uang':'BBCA / AAPL / BTC';
@@ -1578,7 +1658,7 @@ function suggestHolding(){
   const exEl=$('holdExistHint');
   if(exEl){
     const mkt=$('holdMarket').value;
-    const ex=code?state.holdings.find(x=>x.market===mkt&&x.ticker===code):(NO_TICKER_MARKETS.includes(mkt)&&normName($('holdName').value)?state.holdings.find(x=>x.market===mkt&&!x.ticker&&normName(x.name)===normName($('holdName').value)):null);
+    const ex=code?state.holdings.find(x=>x.market===mkt&&x.ticker===code):(isNoTickerMarket(mkt)&&normName($('holdName').value)?state.holdings.find(x=>x.market===mkt&&!x.ticker&&normName(x.name)===normName($('holdName').value)):null);
     const lbl=code||$('holdName').value.trim();
     if(ex&&holdingMode==='new'){exEl.classList.remove('hidden');exEl.innerHTML='Aset <b>'+esc(lbl)+'</b> sudah dimiliki: <b>'+fmtNum(ex.quantity)+'</b> unit/lembar @ rata-rata '+fmtNative(ex.avgPrice,ex.currency)+'. Menyimpan akan <b>menggabung sebagai pembelian tambahan</b> dan menghitung harga rata-rata baru — bukan membuat baris baru.'}
     else exEl.classList.add('hidden');
@@ -1606,7 +1686,7 @@ function saveHolding(e){
   }else{
     const ticker=$('holdTicker').value.trim().toUpperCase(),market=$('holdMarket').value,formCur=$('holdCurrency').value;
     const newName=$('holdName').value.trim();
-    if(!ticker&&!NO_TICKER_MARKETS.includes(market)){toast('Ticker wajib untuk '+market+'. Khusus reksa dana/pasar uang ticker boleh kosong.',false);return false}
+    if(!ticker&&!isNoTickerMarket(market)){toast('Ticker wajib untuk '+market+'. Kategori tanpa ticker: RDPU/RDPT atau kategori kustom ber-opsi Tanpa Ticker.',false);return false}
     target=ticker?state.holdings.find(x=>x.market===market&&x.ticker===ticker)||null:state.holdings.find(x=>x.market===market&&!x.ticker&&normName(x.name)===normName(newName))||null;
     if(target){
       merged=true;
@@ -1656,7 +1736,7 @@ async function refreshFX(){
 }
 async function refreshFXBtn(){const b=$('btnFx');if(b){b.disabled=true;b.textContent='Mengambil kurs…'}const r=await refreshFX();if(b){b.disabled=false;b.textContent='⟳ Perbarui Kurs USD/IDR (Online)'}renderSettings();renderAll();toast(r?('Kurs USD/IDR real-time diperbarui: <b>'+fmtIDR(r)+'</b>.'):'Gagal mengambil kurs — periksa koneksi internet.',!!r)}
 const COINGECKO_IDS={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',USDT:'tether',XRP:'ripple',DOGE:'dogecoin',ADA:'cardano',BNB:'binancecoin'};
-const MANUAL_MARKETS=['Money Market','Reksa Dana','SBN'];
+const MANUAL_MARKETS=['RDPU','RDPT','SBN'];
 async function updatePrices(){
   if(!state.holdings.length){toast('Belum ada investasi. Tambahkan dulu (mis. BBCA, AAPL, BTC), baru ambil harga online.',false);return}
   const btn=$('btnUpdatePrices');const orig=btn?btn.innerHTML:'';
@@ -1665,10 +1745,10 @@ async function updatePrices(){
   let okYahoo=0,okCrypto=0,okGold=0,manual=0;const failed=[];
   setProgress('Memperbarui kurs USD/IDR…');
   await refreshFX();
-  const fetchable=state.holdings.filter(hh=>!MANUAL_MARKETS.includes(hh.market));
+  const fetchable=state.holdings.filter(hh=>!isManualPriceMarket(hh.market));
   let done=0;
   for(const h of state.holdings){
-    if(MANUAL_MARKETS.includes(h.market)){manual++;continue}
+    if(isManualPriceMarket(h.market)){manual++;continue}
     done++;setProgress('Mengambil harga… '+done+'/'+fetchable.length+' ('+h.ticker+')');
     try{
       if(h.market==='Crypto'){
@@ -1702,7 +1782,7 @@ async function updatePrices(){
   if(okYahoo)parts.push(okYahoo+' saham IDX/AS (Yahoo)');
   if(okCrypto)parts.push(okCrypto+' kripto (CoinGecko)');
   if(okGold)parts.push(okGold+' emas (GC=F)');
-  toast('Harga online diperbarui: '+(parts.join(' · ')||'nihil')+' · Kurs USD/IDR '+rate().toLocaleString('id-ID')+(manual?(' · '+manual+' tetap manual (NAB reksa dana/pasar uang/SBN)'):'')+(failed.length?(' · Gagal: '+failed.join(', ')+' — cek ticker/koneksi'):'')+'. Nilai portofolio kini <b>'+fmtShort(t.inv)+'</b>.',parts.length>0);
+  toast('Harga online diperbarui: '+(parts.join(' · ')||'nihil')+' · Kurs USD/IDR '+rate().toLocaleString('id-ID')+(manual?(' · '+manual+' tetap manual (NAB RDPU/RDPT/SBN)'):'')+(failed.length?(' · Gagal: '+failed.join(', ')+' — cek ticker/koneksi'):'')+'. Nilai portofolio kini <b>'+fmtShort(t.inv)+'</b>.',parts.length>0);
 }
 
 function openBudget(id,presetCat){
@@ -1784,6 +1864,8 @@ function importJSON(ev){
       if(!Array.isArray(state.liquidations))state.liquidations=[];
       if(!Array.isArray(state.goals))state.goals=[];
       if(!Array.isArray(state.allocations))state.allocations=[];
+      if(!Array.isArray(state.instrumentCategories))state.instrumentCategories=[];
+      normalizeMarkets();
       if(!Array.isArray(state.holdings))state.holdings=[];
       if(!Array.isArray(state.budgets))state.budgets=[];
       if(!Array.isArray(state.categories)||!state.categories.length)state.categories=freshState().categories;
@@ -1891,4 +1973,4 @@ Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,del
 Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
 
 Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal,dashCashShift,dashCashSet,dashCashSetToday});
-Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange})});
+Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange}),openInstrumentCategory,saveInstrumentCategory,deleteInstrumentCategory,renderInstrumentCategories,normalizeMarkets});
