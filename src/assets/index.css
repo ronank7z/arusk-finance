@@ -68,3 +68,33 @@
     #layout{flex-direction:column}
     .side-hide{display:none!important}
   }
+
+/* --- Table overflow: tabel panjang scroll horizontal di dalam kartu, tidak meluber --- */
+.table-scroll{
+  max-width:100%;
+  overflow-x:auto;
+  overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:#94A3B8 transparent;
+  overscroll-behavior-x:contain;
+}
+.table-scroll::-webkit-scrollbar{height:8px}
+.table-scroll::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:99px}
+.table-scroll::-webkit-scrollbar-thumb:hover{background:#94A3B8}
+.table-scroll::-webkit-scrollbar-track{background:transparent}
+.table-scroll table{table-layout:auto}
+.table-scroll th,.table-scroll td{white-space:nowrap}
+/* Kolom deskriptif boleh melipat agar tabel tidak terlalu lebar; kolom angka/tanggal tetap satu baris */
+.table-scroll td:nth-child(2){white-space:normal;min-width:180px;max-width:340px}
+#txTable td:nth-child(2),#txTable td:nth-child(4){white-space:normal;min-width:150px;max-width:320px}
+#invTable td:nth-child(1),#liqTable td:nth-child(2),#invTxTable td:nth-child(3),#divTable td:nth-child(2){white-space:normal;min-width:180px;max-width:300px}
+main section.page{min-width:0}
+.card{min-width:0}
+.header-row{min-width:0}
+#mainNav{max-width:100%}
+.modal-box{max-width:100vw;overflow-x:hidden}
+@media(max-width:640px){
+  .modal-pane{padding:1.25rem}
+  .modal-pane .grid{grid-template-columns:1fr!important}
+}

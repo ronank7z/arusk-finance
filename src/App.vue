@@ -73,7 +73,7 @@ onMounted(async () => { await import('./legacy.js'); });
   </aside>
 
   <!-- ============ MAIN ============ -->
-  <main class="flex-1 min-w-0">
+  <main class="flex-1 min-w-0 max-w-full overflow-x-clip">
     <header class="sticky top-0 z-30 bg-[#EEF1F6]/85 backdrop-blur-md border-b border-slate-200/70 px-5 lg:px-8 py-4 flex flex-wrap items-center gap-3">
       <div class="mr-auto min-w-0">
         <h1 id="pageTitle" class="font-display font-extrabold text-xl lg:text-2xl truncate">Dashboard</h1>
@@ -235,8 +235,8 @@ onMounted(async () => { await import('./legacy.js'); });
             <span class="text-[12px] text-slate-400 self-center ml-auto">Format CSV import: tanggal,nominal,tipe,kategori,catatan,rekening — sama seperti hasil ekspor, atau file mutasi bank (tanggal &amp; nominal akan dibaca otomatis)</span>
           </div>
         </div>
-        <div class="card overflow-hidden">
-          <div class="overflow-x-auto"><table class="w-full min-w-[820px]"><thead><tr class="bg-slate-50/70"><th>Tanggal</th><th>Catatan</th><th>Kategori</th><th>Rekening</th><th class="!text-right">Nominal</th><th></th></tr></thead><tbody id="txTable"></tbody></table></div>
+        <div class="card overflow-hidden min-w-0">
+          <div class="table-scroll w-full overflow-x-auto"><table class="w-full min-w-[820px]"><thead><tr class="bg-slate-50/70 whitespace-nowrap"><th>Tanggal</th><th>Catatan</th><th>Kategori</th><th>Rekening</th><th class="!text-right">Nominal</th><th></th></tr></thead><tbody id="txTable"></tbody></table></div>
           <div id="txEmpty" class="hidden text-center py-16 text-slate-400"><div class="text-4xl mb-2">🧾</div><div class="font-semibold text-slate-600">Belum ada transaksi</div><p class="text-sm mt-1">Tambahkan pemasukan / pengeluaran pertama Anda.</p></div>
         </div>
       </section>
@@ -269,31 +269,31 @@ onMounted(async () => { await import('./legacy.js'); });
             <div id="invAllocLegend" class="mt-4 space-y-2 text-[13px]"></div>
           </div>
         </div>
-        <div class="card p-5">
+        <div class="card p-5 min-w-0">
           <div class="flex flex-wrap items-center gap-2 mb-4">
             <div id="invTabs" class="flex gap-2 flex-wrap"></div>
             <button onclick="openHoldingNew()" class="btn-primary text-[13px] ml-auto">＋ Tambah Investasi</button>
           </div>
-          <div class="overflow-x-auto -mx-5 px-5"><table class="w-full min-w-[900px]"><thead><tr class="bg-slate-50/70"><th>Aset</th><th>Kelas</th><th>Goal</th><th class="!text-right">Jumlah</th><th class="!text-right">Harga Beli</th><th class="!text-right">Harga Kini</th><th class="!text-right">Nilai (Rp)</th><th class="!text-right">P/L</th><th></th></tr></thead><tbody id="invTable"></tbody></table></div>
+          <div class="table-scroll w-full overflow-x-auto -mx-5 px-5"><table class="w-full min-w-[900px]"><thead><tr class="bg-slate-50/70 whitespace-nowrap"><th>Aset</th><th>Kelas</th><th>Goal</th><th class="!text-right">Jumlah</th><th class="!text-right">Harga Beli</th><th class="!text-right">Harga Kini</th><th class="!text-right">Nilai (Rp)</th><th class="!text-right">P/L</th><th></th></tr></thead><tbody id="invTable"></tbody></table></div>
           <div id="invEmpty" class="hidden text-center py-14 text-slate-400"><div class="text-4xl mb-2">📈</div><div class="font-semibold text-slate-600">Portofolio masih kosong</div><p class="text-sm mt-1">Tambahkan saham IDX/AS, reksa dana pasar uang, kripto, atau emas.</p></div>
           <p class="text-[12px] text-slate-400 mt-4">Harga saham IDX (.JK) &amp; AS diambil real-time online dari Yahoo Finance, kripto dari CoinGecko, emas dari futures GC=F, dan kurs USD/IDR dari open.er-api.com — gratis tanpa API key. Reksa dana, pasar uang &amp; SBN tetap input manual (NAB), karena tidak ada API publik gratis untuk NAV-nya.</p>
         </div>
-        <div class="card overflow-hidden mt-5">
+        <div class="card overflow-hidden min-w-0 mt-5">
           <div class="px-6 pt-5 pb-1">
             <h3 class="font-display font-extrabold text-lg">Riwayat Pencairan &amp; Realisasi</h3>
             <p class="text-[12px] text-slate-500 mt-0.5">Penjualan investasi Anda · laba/rugi terealisasi dihitung dari harga rata-rata beli · total Rp dikonversi dengan kurs saat ini</p>
             <div id="liqSummary" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4"></div>
           </div>
-          <div class="overflow-x-auto mt-2"><table class="w-full min-w-[920px]"><thead><tr class="bg-slate-50/70"><th>Tanggal</th><th>Aset</th><th class="!text-right">Jumlah</th><th class="!text-right">Harga Jual</th><th class="!text-right">Hasil Penjualan</th><th class="!text-right">Realisasi Laba/Rugi</th><th></th></tr></thead><tbody id="liqTable"></tbody></table></div>
+          <div class="table-scroll w-full overflow-x-auto mt-2"><table class="w-full min-w-[920px]"><thead><tr class="bg-slate-50/70 whitespace-nowrap"><th>Tanggal</th><th>Aset</th><th class="!text-right">Jumlah</th><th class="!text-right">Harga Jual</th><th class="!text-right">Hasil Penjualan</th><th class="!text-right">Realisasi Laba/Rugi</th><th></th></tr></thead><tbody id="liqTable"></tbody></table></div>
           <div id="liqEmpty" class="hidden text-center py-10 text-slate-400"><div class="font-semibold text-slate-600">Belum ada pencairan</div><p class="text-sm mt-1">Klik tombol “Cairkan” di baris investasi untuk menjual sebagian atau seluruh kepemilikan.</p></div>
         </div>
-        <div class="card overflow-hidden mt-5">
+        <div class="card overflow-hidden min-w-0 mt-5">
           <div class="px-6 pt-5 pb-1 flex flex-wrap items-center justify-between gap-3">
             <div><h3 class="font-display font-extrabold text-lg">Riwayat Transaksi Investasi</h3>
             <p class="text-[12px] text-slate-500 mt-0.5">Semua beli &amp; jual tercatat di sini — jumlah dan harga rata-rata posisi <b>dihitung dari riwayat ini</b>, bukan diedit langsung. Ticker yang sama selalu satu posisi.</p></div>
             <button onclick="openHoldingNew()" class="btn-primary text-[13px]">＋ Beli / Tambah Investasi</button>
           </div>
-          <div class="overflow-x-auto mt-2"><table class="w-full min-w-[920px]"><thead><tr class="bg-slate-50/70"><th>Tanggal</th><th>Tipe</th><th>Aset</th><th class="!text-right">Jumlah</th><th class="!text-right">Harga/Unit</th><th class="!text-right">Fee</th><th class="!text-right">Total</th><th>Rekening</th><th></th></tr></thead><tbody id="invTxTable"></tbody></table></div>
+          <div class="table-scroll w-full overflow-x-auto mt-2"><table class="w-full min-w-[920px]"><thead><tr class="bg-slate-50/70 whitespace-nowrap"><th>Tanggal</th><th>Tipe</th><th>Aset</th><th class="!text-right">Jumlah</th><th class="!text-right">Harga/Unit</th><th class="!text-right">Fee</th><th class="!text-right">Total</th><th>Rekening</th><th></th></tr></thead><tbody id="invTxTable"></tbody></table></div>
           <div id="invTxEmpty" class="hidden text-center py-10 text-slate-400"><div class="font-semibold text-slate-600">Belum ada transaksi investasi</div><p class="text-sm mt-1">Klik “＋ Beli / Tambah Investasi” untuk mencatat pembelian pertama.</p></div>
           <p class="text-[12px] text-slate-400 px-6 pb-5">Menambah ticker yang sudah dimiliki akan menggabung ke posisi yang sama dengan harga rata-rata baru terhitung otomatis. Ubah/hapus transaksi lama akan menghitung ulang posisi.</p>
         </div>
@@ -325,9 +325,9 @@ onMounted(async () => { await import('./legacy.js'); });
             <div id="divPerAsset" class="space-y-3"></div>
           </div>
         </div>
-        <div class="card overflow-hidden">
+        <div class="card overflow-hidden min-w-0">
           <div class="px-6 pt-5 pb-1 flex flex-wrap items-center justify-between gap-2"><h3 class="font-display font-extrabold text-lg">Riwayat Dividen</h3><span class="text-[12px] text-slate-400">Tanggal di masa depan = terjadwal</span></div>
-          <div class="overflow-x-auto"><table class="w-full min-w-[920px]"><thead><tr class="bg-slate-50/70"><th>Tanggal</th><th>Aset</th><th class="!text-right">Per Lembar × Saham</th><th class="!text-right">Kotor</th><th class="!text-right">Pajak</th><th class="!text-right">Net Diterima</th><th></th></tr></thead><tbody id="divTable"></tbody></table></div>
+          <div class="table-scroll w-full overflow-x-auto"><table class="w-full min-w-[920px]"><thead><tr class="bg-slate-50/70 whitespace-nowrap"><th>Tanggal</th><th>Aset</th><th class="!text-right">Per Lembar × Saham</th><th class="!text-right">Kotor</th><th class="!text-right">Pajak</th><th class="!text-right">Net Diterima</th><th></th></tr></thead><tbody id="divTable"></tbody></table></div>
           <div id="divEmpty" class="hidden text-center py-14 text-slate-400"><div class="text-5xl mb-2 font-black text-slate-200">%</div><div class="font-semibold text-slate-600">Belum ada dividen tercatat</div><p class="text-sm mt-1">Catat dividen pertama saham IDX/AS Anda — tombol +Dividen juga ada di tiap baris halaman Investasi.</p></div>
         </div>
         <p class="text-[12px] text-slate-400 mt-4 pb-4">Konversi USD↔IDR memakai kurs saat ini (<span id="divRateInfo2"></span>) — perbarui di Pengaturan atau saat “Ambil Harga Real-Time”. Pajak bawaan: IDX 10%, AS 30% (withholding) — bisa diubah per catatan.</p>
