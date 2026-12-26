@@ -1591,7 +1591,7 @@ function deleteAccount(id){
 function fillHoldAccounts(){$('holdAccount').innerHTML=state.accounts.filter(a=>!isLiab(a)).map(a=>`<option value="${a.id}">${esc(a.name)} — ${fmtShort(a.balance)}</option>`).join('')}
 function applyHoldingMode(){
   const isNew=holdingMode==='new',isMore=holdingMode==='more',isMeta=holdingMode==='meta';
-  $('holdTicker').disabled=false;$('holdMarket').disabled=!isNew;$('holdName').disabled=isMeta;$('holdCurrency').disabled=true;
+  $('holdTicker').disabled=false;$('holdMarket').disabled=false;$('holdName').disabled=false;$('holdCurrency').disabled=true;
   $('holdQty').disabled=isMeta;$('holdAvg').disabled=isMeta;
   $('holdQty').readOnly=isMeta;$('holdAvg').readOnly=isMeta;$('holdCurrency').readOnly=true;
   $('holdDateRow').style.display=isMeta?'none':'grid';
@@ -1645,7 +1645,7 @@ function openHoldingMeta(id){
   $('holdQty').value=hh.quantity;$('holdAvg').value=hh.avgPrice;$('holdCurrent').value=hh.currentPrice;$('holdFee').value=0;$('holdDate').value=todayISO();$('holdNote').value='';
   fillHoldAccounts();
   applyHoldingMode();
-  $('holdModeInfo').innerHTML='<b>Ticker &amp; nama</b> adalah metadata dan bisa diedit di sini. <b>Mata uang</b> dan <b>jumlah posisi</b> terkunci karena berasal dari <b>riwayat transaksi</b> — gunakan <b>＋Beli</b> untuk menambah dan <b>Cairkan</b> untuk menjual. Harga manual (mis. NAB RDPU/RDPT) juga bisa diubah.';
+  $('holdModeInfo').innerHTML='<b>Kode/Ticker, Kelas Aset &amp; Nama Aset</b> adalah metadata dan bisa diedit di sini. <b>Mata uang</b> dan <b>jumlah posisi</b> terkunci karena berasal dari <b>riwayat transaksi</b> — gunakan <b>＋Beli</b> untuk menambah dan <b>Cairkan</b> untuk menjual. Harga manual (mis. NAB RDPU/RDPT) juga bisa diubah.';
   $('holdPriceLabel').textContent='Harga Rata-rata Beli ('+(hh.currency==='USD'?'US $':'Rp')+')';
   showModal('formHolding');
 }
@@ -1675,18 +1675,24 @@ function saveHolding(e){
     let newTicker=$('holdTicker').value.trim().toUpperCase();
     if(!newTicker&&!isNoTickerMarket(hh.market)){toast('Ticker wajib untuk kategori '+hh.market+'.',false);return false}
     if(newTicker&&state.holdings.some(x=>x.id!==hh.id&&x.market===hh.market&&x.ticker===newTicker)){toast('Ticker '+newTicker+' sudah dipakai posisi lain pada kategori '+hh.market+'.',false);return false}
-    const oldTicker=hh.ticker;
-    hh.ticker=newTicker;
-    hh.name=$('holdName').value.trim()||hh.name;
-    if(newTicker!==oldTicker){
-      state.investTx.filter(t=>t.holdingId===hh.id).forEach(t=>{t.ticker=newTicker;t.name=hh.name});
-      state.liquidations.filter(l=>l.holdingId===hh.id).forEach(l=>{l.ticker=newTicker;l.name=hh.name});
-      state.dividends.filter(d=>d.holdingId===hh.id).forEach(d=>{d.ticker=newTicker;d.name=hh.name});
+    const oldTicker=hh.ticker,oldMarket=hh.market,oldName=hh.name;
+    const newMarket=$('holdMarket').value;
+    const newName=$('holdName').value.trim()||oldName;
+    if(newTicker||newName){
+      const clash=state.holdings.some(x=>x.id!==hh.id&&x.market===newMarket&&((newTicker&&x.ticker===newTicker)||(!newTicker&&!x.ticker&&normName(x.name)===normName(newName))));
+      if(clash){toast('Sudah ada posisi lain dengan identitas yang sama pada kategori '+newMarket+'.',false);return false}
+    }
+    hh.ticker=newTicker;hh.market=newMarket;hh.name=newName;
+    if(newTicker!==oldTicker||newMarket!==oldMarket||newName!==oldName){
+      state.investTx.filter(t=>t.holdingId===hh.id).forEach(t=>{t.ticker=newTicker;t.market=newMarket;t.name=newName});
+      state.liquidations.filter(l=>l.holdingId===hh.id).forEach(l=>{l.ticker=newTicker;l.market=newMarket;l.name=newName});
+      state.dividends.filter(d=>d.holdingId===hh.id).forEach(d=>{d.ticker=newTicker;d.name=newName});
+      if(window.invTab&&window.invTab!=='All'&&window.invTab===oldMarket&&newMarket!==oldMarket)window.invTab=newMarket;
     }
     const cp=Number($('holdCurrent').value);
     if(cp>0){hh.currentPrice=cp;hh.priceSource='Manual';hh.priceUpdatedAt=new Date().toISOString()}
     save();closeModals();renderAll();
-    toast('Metadata '+holdCode(hh)+' diperbarui'+(newTicker!==oldTicker?' (ticker & riwayat tersinkron)':'')+'. Mata uang & jumlah tetap dari riwayat transaksi.');
+    toast('Metadata '+holdCode(hh)+' diperbarui'+(newTicker!==oldTicker||newMarket!==oldMarket?' (ticker/kelas & riwayat tersinkron)':'')+'. Mata uang & jumlah tetap dari riwayat transaksi.');
     return false;
   }
   const qty=Number($('holdQty').value)||0,price=Number($('holdAvg').value)||0,fee=Number($('holdFee').value)||0;
