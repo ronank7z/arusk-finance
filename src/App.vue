@@ -12,6 +12,7 @@ onMounted(async () => { await import('./legacy.js'); });
 <template>
 <div id="authScreen" class="fixed inset-0 z-[70] bg-[#0A1120] flex items-center justify-center p-4 overflow-y-auto">
     <div class="w-full max-w-[400px] my-8">
+      <button onclick="toggleTheme()" id="authThemeToggle" class="absolute top-5 right-5 btn-ghost !px-3 text-[13px]" title="Ganti tema terang/gelap">◐</button>
       <div class="flex items-center justify-center gap-3 mb-5">
         <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center font-black text-xl text-white shadow-lg shadow-teal-500/30">A</div>
         <div><div class="font-display font-extrabold text-xl text-white leading-none">ArusKu</div><div class="text-[12px] text-slate-400 mt-1">Finance &amp; Net Worth OS</div></div>
@@ -55,7 +56,7 @@ onMounted(async () => { await import('./legacy.js'); });
     <div class="p-4 side-hide">
       <div class="rounded-2xl bg-gradient-to-br from-teal-500/20 to-emerald-500/5 border border-teal-400/20 p-4">
         <div class="text-[11px] font-bold text-teal-300 uppercase tracking-wider">Kekayaan Bersih</div>
-        <div id="sideNetWorth" class="font-display font-extrabold text-xl mt-1">—</div>
+        <div id="sideNetWorth" class="font-mono tabular-nums font-extrabold text-xl mt-1">—</div>
         <div id="sideNetWorthSub" class="text-[12px] text-slate-400 mt-1">Memuat…</div>
       </div>
       <div class="flex items-center gap-2 mt-4 px-1">
@@ -81,6 +82,7 @@ onMounted(async () => { await import('./legacy.js'); });
       </div>
       <span class="hidden xl:flex items-center gap-2 text-[12px] font-semibold text-slate-500 bg-white border border-slate-200 rounded-full px-3 py-2"><span class="live-dot"></span><span id="fxRateLabel">USD/IDR 16.200</span></span>
       <Button variant="outline" size="sm" class="bg-white font-semibold" @click="legacy('go','report')">PDF Laporan</Button>
+      <button onclick="toggleTheme()" id="themeToggle" class="btn-ghost !px-3 text-[13px]" title="Ganti tema terang/gelap" aria-label="Ganti tema">◐</button>
       <Button variant="outline" size="sm" class="bg-white font-semibold" @click="legacy('openAccount')">🏦 <span class="hidden sm:inline">Tambah Rekening</span><span class="sm:hidden">Rekening</span></Button>
       <Button size="sm" class="font-semibold" @click="legacy('openTx')">＋ <span class="hidden sm:inline">Transaksi</span><span class="sm:hidden">Tx</span></Button>
     </header>
@@ -106,7 +108,7 @@ onMounted(async () => { await import('./legacy.js'); });
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div class="text-[12px] font-bold tracking-widest text-teal-300 uppercase">Total Kekayaan Bersih · Net Worth</div>
-                  <div id="heroNetWorth" class="font-display text-4xl lg:text-5xl font-extrabold mt-2">—</div>
+                  <div id="heroNetWorth" class="font-mono tabular-nums text-4xl lg:text-5xl font-extrabold mt-2 tracking-tight">—</div>
                   <div id="heroNetWorthDelta" class="text-sm mt-2 text-teal-200"></div>
                 </div>
                 <div class="text-right">
@@ -479,7 +481,9 @@ onMounted(async () => { await import('./legacy.js'); });
       </div>
       <div class="space-y-4">
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="label">Nominal (Rp)</label><input id="txAmount" type="number" min="1" step="1" required class="input" placeholder="1.000.000"></div>
+          <div><label class="label">Nominal (Rp)</label><div id="txAmountBox" data-unit="IDR"></div>
+        <input id="txAmount" inputmode="decimal" autocomplete="off" required class="input font-mono tabular-nums" placeholder="1.000.000" oninput="onMoneyInput('txAmount','IDR','txAmountUnit')">
+        <div id="txAmountUnit" class="flex flex-wrap gap-1.5 mt-2"></div></div>
           <div><label class="label">Tanggal</label><input id="txDate" type="date" required class="input"></div>
         </div>
         <div id="txCatRow"><label class="label">Kategori</label><select id="txCategory" class="input"></select></div>
@@ -506,10 +510,12 @@ onMounted(async () => { await import('./legacy.js'); });
           <div><label class="label">4 Digit Terakhir (opsional)</label><input id="accMasked" maxlength="4" class="input" placeholder="4821"></div>
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <div><label class="label" id="accBalLabel">Saldo (Rp)</label><input id="accBalance" type="number" min="0" step="any" inputmode="decimal" required class="input" placeholder="0"></div>
+          <div><label class="label" id="accBalLabel">Saldo (Rp)</label><input id="accBalance" inputmode="decimal" autocomplete="off" required class="input font-mono tabular-nums" placeholder="0" oninput="onMoneyInput('accBalance','IDR','accBalUnit')">
+          <div id="accBalUnit" class="flex flex-wrap gap-1.5 mt-2"></div></div>
           <div><label class="label">Warna Kartu</label><input id="accColor" type="color" class="input !p-1 h-[44px]" value="#0F766E"></div>
         </div>
-        <div id="accLimitRow" class="hidden"><label class="label">Limit Kartu Kredit (Rp, opsional)</label><input id="accLimit" type="number" min="0" step="any" inputmode="decimal" class="input" placeholder="20.000.000"></div>
+        <div id="accLimitRow" class="hidden"><label class="label">Limit Kartu Kredit (Rp, opsional)</label><input id="accLimit" inputmode="decimal" autocomplete="off" class="input font-mono tabular-nums" placeholder="20.000.000" oninput="onMoneyInput('accLimit','IDR','accLimitUnit')">
+          <div id="accLimitUnit" class="flex flex-wrap gap-1.5 mt-2"></div></div>
       </div>
       <div class="flex gap-3 mt-7"><button type="button" onclick="closeModals()" class="btn-ghost flex-1">Batal</button><button class="btn-primary flex-1">Simpan Rekening</button></div>
     </form>

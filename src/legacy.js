@@ -591,7 +591,7 @@ function onDivAssetChange(keep){
 function recalcDivPreview(){
   const v=$('divHolding').value;let cur='IDR';
   if(v==='manual')cur=$('divCurrencyManual').value;else{const hh=holdById(v);if(hh)cur=hh.currency}
-  const ps=Number($('divPerShare').value)||0,sh=Number($('divShares').value)||0,txp=Math.max(0,Math.min(100,Number($('divTaxPct').value)||0));
+  const ps=parseMoneyStr($('divPerShare').value),sh=Number($('divShares').value)||0,txp=Math.max(0,Math.min(100,Number($('divTaxPct').value)||0));
   const gross=ps*sh,tax=gross*txp/100,net=gross-tax;
   $('divPreview').innerHTML='Kotor: <b>'+fmtNative(gross,cur)+'</b> · Pajak ('+txp+'%): <b>−'+fmtNative(tax,cur)+'</b> · Net: <b class="text-teal-700">'+fmtNative(net,cur)+'</b> <span class="text-slate-400">('+fmtDisp(net,cur)+' dalam '+divCur()+')</span>';
 }
@@ -618,7 +618,7 @@ function saveDividend(e){
   const hid=$('divHolding').value;let ticker,name,currency,holdingId=null;
   if(hid==='manual'){ticker=$('divTickerManual').value.trim().toUpperCase();name=$('divNameManual').value.trim()||ticker;currency=$('divCurrencyManual').value}
   else{const hh=holdById(hid);if(!hh){toast('Pilih aset pembagi dividen terlebih dahulu.',false);return false}holdingId=hh.id;ticker=hh.ticker;name=hh.name;currency=hh.currency}
-  const rec={id:editingDiv||uid(),holdingId,ticker,name,currency,date:$('divDate').value||todayISO(),perShare:Number($('divPerShare').value)||0,shares:Number($('divShares').value)||0,taxPct:Number($('divTaxPct').value)||0,note:$('divNote').value.trim(),txId:null,accountId:null};
+  const rec={id:editingDiv||uid(),holdingId,ticker,name,currency,date:$('divDate').value||todayISO(),perShare:parseMoneyStr($('divPerShare').value),shares:Number($('divShares').value)||0,taxPct:Number($('divTaxPct').value)||0,note:$('divNote').value.trim(),txId:null,accountId:null};
   if(rec.perShare<=0||rec.shares<=0){toast('Dividen per lembar dan jumlah saham harus lebih dari 0.',false);return false}
   const old=editingDiv?state.dividends.find(d=>d.id===editingDiv):null;
   const wantTx=$('divCreateTx').checked&&$('divAccount').value;
@@ -709,7 +709,7 @@ function recalcLiqPreview(){
   const v=$('liqHolding').value,hh=holdById(v);
   let cur=hh?hh.currency:'IDR',avg=hh?hh.avgPrice:0;
   if(!hh&&editingLiq){const o=state.liquidations.find(x=>x.id===editingLiq);if(o){cur=o.currency;avg=o.avgPriceAtSale}}
-  const q=Number($('liqQty').value)||0,pr=Number($('liqPrice').value)||0,fee=Number($('liqFee').value)||0;
+  const q=Number($('liqQty').value)||0,pr=parseMoneyStr($('liqPrice').value),fee=parseMoneyStr($('liqFee').value);
   const gross=q*pr,basis=q*avg,proc=gross-fee,pl=proc-basis;
   $('liqPreview').innerHTML='Hasil penjualan (net fee): <b>'+fmtNative(proc,cur)+'</b>'+(cur==='USD'?' <span class="text-slate-400">(≈ '+fmtIDR(proc*rate())+')</span>':'')+' · Modal terjual: '+fmtNative(basis,cur)+' · Realisasi: <b class="'+(pl>=0?'text-emerald-700':'text-rose-600')+'">'+(pl>=0?'+':'−')+fmtNative(Math.abs(pl),cur)+'</b>'+(cur==='USD'?' <span class="text-slate-400">(≈ '+(pl>=0?'+':'−')+fmtIDR(Math.abs(pl)*rate())+')</span>':'');
 }
@@ -752,7 +752,7 @@ function saveLiquidation(e){
   if(targetBefore){ticker=targetBefore.ticker;name=targetBefore.name;market=targetBefore.market;currency=targetBefore.currency}
   else if(old&&old.holdingId===targetId){ticker=old.ticker;name=old.name;market=old.market;currency=old.currency}
   else{toast('Pilih investasi yang akan dicairkan.',false);return false}
-  const qty=Number($('liqQty').value)||0,price=Number($('liqPrice').value)||0,fee=Number($('liqFee').value)||0;
+  const qty=Number($('liqQty').value)||0,price=parseMoneyStr($('liqPrice').value),fee=parseMoneyStr($('liqFee').value);
   if(qty<=0){toast('Jumlah yang dijual harus lebih dari 0.',false);return false}
   if(price<0||fee<0){toast('Harga jual dan biaya tidak boleh negatif.',false);return false}
   if(fee>qty*price){toast('Biaya melebihi hasil penjualan.',false);return false}
@@ -1502,6 +1502,84 @@ function deleteInstrumentCategory(id){
   if(window.invTab===c.name)window.invTab='All';
   save();renderAll();toast('Kategori '+esc(c.name)+' dihapus.');
 }
+/* ================= MONEY INPUT & THEME ================= */
+const moneyCache={};
+function parseMoneyStr(s){
+  let t=String(s??'').trim();
+  const neg=t.startsWith('-');t=t.replace(/[^0-9.,]/g,'');
+  if(!t)return 0;
+  const lastComma=t.lastIndexOf(','),lastDot=t.lastIndexOf('.');
+  if(lastComma>=0&&lastDot>=0){ // dua pemisah: yang terakhir = desimal, lebih awal = ribuan
+    const dec=lastComma>lastDot?',':'.';
+    const thou=dec===','?'.':',';
+    t=t.split(thou).join('').replace(dec,'.');
+  }else if(lastComma>=0){ // hanya koma: desimal (1,5) atau ribuan (1,250 / 1.250,5)
+    const after=t.length-lastComma-1;
+    t=(after===3&&t.split(',').length>2)?t.split(',').join(''):t.replace(',','.');
+  }else if(lastDot>=0){ // hanya titik: desimal bila 1-2 digit di belakang, else pemisah ribuan
+    const after=t.length-lastDot-1;
+    if(after>2)t=t.split('.').join('');
+  }
+  const n=Number(t);
+  return Number.isFinite(n)?Math.abs(n)*(neg?-1:1):0;
+}
+function fmtMoneyRaw(n){ // titik sebagai pemisah ribuan, koma untuk desimal
+  const s=String(n);
+  const neg=s.startsWith('-');const body=neg?s.slice(1):s;
+  const [intPart,decPart]=body.split('.');
+  const grouped=intPart.replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  return (neg?'-':'')+grouped+(decPart!==undefined?','+decPart.slice(0,2):'');
+}
+function renderMoneyQuick(id,currency){
+  const wrap=$(id+'Unit');if(!wrap)return;
+  if(moneyCache[id+'_cur']===currency&&wrap.dataset.ready==='1')return;
+  moneyCache[id+'_cur']=currency;wrap.dataset.ready='1';
+  wrap.innerHTML='<span class="text-[11px] text-slate-400 self-center mr-1">Isi angka lalu pilih:</span>'
+    +[['rb',1000],['jt',1000000],['M',1000000000]].map(([u,mult])=>`<button type="button" class="money-quick" title="Kalikan angka yang diketik dengan ${u}" onclick="applyMoneyQuick('${id}','${u}')">${u}</button>`).join('')
+    +' <button type="button" class="money-quick" onclick="clearMoneyInput(\''+id+'\')">Kosongkan</button>';
+}
+function onMoneyInput(id,currency,unitId){
+  const el=$(id);if(!el)return;
+  const cur=el.selectionStart;
+  const before=el.value.slice(0,cur),after=el.value.slice(cur);
+  const digitsBefore=before.replace(/\D/g,'').length;
+  const val=parseMoneyStr(el.value);
+  const formatted=val?fmtMoneyRaw(val):'';
+  el.value=formatted;
+  renderMoneyQuick(id,currency);
+  let pos=0,seen=0;
+  for(let i=0;i<formatted.length&&seen<digitsBefore;i++){if(/\d/.test(formatted[i]))seen++;pos=i+1}
+  try{el.setSelectionRange(pos,pos)}catch(e){}
+}
+function applyMoneyQuick(id,unit){
+  const el=$(id);if(!el)return;
+  const mult=unit==='rb'?1000:unit==='jt'?1000000:1000000000;
+  const n=parseMoneyStr(el.value);
+  el.value=fmtMoneyRaw((n||1)*mult); // preset absolut: 5 + jt => 5.000.000 (bukan mengalikan nilai yang sudah berformat)
+  renderMoneyQuick(id,'IDR');el.focus();
+}
+function clearMoneyInput(id){const el=$(id);if(el){el.value='';el.focus()}}
+function normalizeMoneyInputs(){
+  ['txAmount','accBalance','accLimit'].forEach(id=>{
+    const el=$(id);if(el&&el.value)el.value=fmtMoneyRaw(parseMoneyStr(el.value));
+    renderMoneyQuick(id,'IDR');
+  });
+}
+function themeInit(){
+  let t='light';try{t=localStorage.getItem('arusk_theme')||'light'}catch(e){}
+  if(t==='dark')document.documentElement.classList.add('dark');
+  updateThemeIcon();
+}
+function updateThemeIcon(){
+  const dark=document.documentElement.classList.contains('dark');
+  ['themeToggle','authThemeToggle'].forEach(id=>{const b=$(id);if(b)b.textContent=dark?'☀':'☾'});
+}
+function toggleTheme(){
+  const dark=document.documentElement.classList.toggle('dark');
+  try{localStorage.setItem('arusk_theme',dark?'dark':'light')}catch(e){}
+  updateThemeIcon();
+}
+
 /* ================= MODALS ================= */
 let dashCashMonth='',editingTx=null,editingAcc=null,editingHold=null,editingCat=null,editingDiv=null,editingLiq=null,holdingMode='new',editingInvTx=null,editingGoal=null,txFormType='expense',selectedProvider=0;
 function showModal(paneId){document.querySelectorAll('.modal-pane').forEach(p=>p.classList.add('hidden'));$(paneId).classList.remove('hidden');$('modalWrap').classList.remove('hidden');$('modalWrap').classList.add('flex')}
@@ -1545,11 +1623,11 @@ function openTx(id){
     $('txAccount').value=t.accountId;
     if(t.toAccountId)$('txToAccount').value=t.toAccountId;
   }
-  showModal('formTx');
+  normalizeMoneyInputs();showModal('formTx');
 }
 function saveTx(e){
   e.preventDefault();
-  const amt=Number($('txAmount').value);
+  const amt=parseMoneyStr($('txAmount').value);
   if(!amt||amt<=0){toast('Nominal harus lebih dari 0',false);return false}
   const tx={id:editingTx||uid(),date:$('txDate').value||todayISO(),type:txFormType,amount:amt,
     categoryId:txFormType==='transfer'?null:$('txCategory').value,accountId:$('txAccount').value,
@@ -1573,11 +1651,11 @@ function openAccount(id){
   if(id){const a=accById(id);if(!a)return;$('accName').value=a.name;$('accProvider').value=a.provider;$('accType').value=a.type;$('accMasked').value=a.masked||'';$('accBalance').value=a.balance;$('accColor').value=a.color||'#0F766E';$('accLimit').value=a.creditLimit||'';editingAcc=id}
   $('accType').onchange=()=>{$('accLimitRow').classList.toggle('hidden',$('accType').value!=='Credit Card');$('accBalLabel').textContent=$('accType').value==='Credit Card'||$('accType').value==='Loan'?'Jumlah Utang Saat Ini (Rp)':'Saldo (Rp)'};
   $('accType').onchange();
-  showModal('formAccount');
+  normalizeMoneyInputs();showModal('formAccount');
 }
 function saveAccount(e){
   e.preventDefault();
-  const data={name:$('accName').value.trim(),provider:$('accProvider').value.trim()||'Lainnya',type:$('accType').value,masked:$('accMasked').value.trim(),balance:Number($('accBalance').value)||0,color:$('accColor').value,creditLimit:Number($('accLimit').value)||0};
+  const data={name:$('accName').value.trim(),provider:$('accProvider').value.trim()||'Lainnya',type:$('accType').value,masked:$('accMasked').value.trim(),balance:parseMoneyStr($('accBalance').value),color:$('accColor').value,creditLimit:parseMoneyStr($('accLimit').value)};
   if(editingAcc){state.accounts=state.accounts.map(a=>a.id===editingAcc?{...a,...data}:a)}
   else state.accounts.unshift({id:uid(),...data});
   save();closeModals();renderAll();toast('Rekening tersimpan.');return false;
@@ -1695,7 +1773,7 @@ function saveHolding(e){
     toast('Metadata '+holdCode(hh)+' diperbarui'+(newTicker!==oldTicker||newMarket!==oldMarket?' (ticker/kelas & riwayat tersinkron)':'')+'. Mata uang & jumlah tetap dari riwayat transaksi.');
     return false;
   }
-  const qty=Number($('holdQty').value)||0,price=Number($('holdAvg').value)||0,fee=Number($('holdFee').value)||0;
+  const qty=Number($('holdQty').value)||0,price=parseMoneyStr($('holdAvg').value),fee=parseMoneyStr($('holdFee').value);
   if(qty<=0||price<0){toast('Jumlah beli harus lebih dari 0 dan harga beli tidak negatif.',false);return false}
   if(fee<0){toast('Biaya tidak boleh negatif.',false);return false}
   const date=$('holdDate').value||todayISO(),note=$('holdNote').value.trim();
@@ -1817,7 +1895,7 @@ function openBudget(id,presetCat){
 }
 function saveBudget(e){
   e.preventDefault();
-  const catId=$('budCategory').value,mo=$('budMonth').value,amt=Number($('budAmount').value)||0;
+  const catId=$('budCategory').value,mo=$('budMonth').value,amt=parseMoneyStr($('budAmount').value);
   const exist=state.budgets.find(b=>b.categoryId===catId&&b.month===mo&&b.id!==$('budCategory').dataset.editId);
   if(exist&&!$('budCategory').dataset.editId){/* overwrite same month/category */}
   if(exist)state.budgets=state.budgets.filter(b=>b.id!==exist.id);
@@ -1953,6 +2031,7 @@ function resetData(){if(!confirm('Kosongkan SEMUA data (rekening, transaksi, ang
 function wipeData(){if(!confirm('Hapus SEMUA data dan mulai dari nol? Tindakan ini tidak bisa dibatalkan.'))return;state=freshState();save();window.invTab='All';go('dashboard');toast('Mulai kosong. Tambahkan rekening manual pertama Anda dari menu Rekening & Bank.')}
 
 /* ================= INIT ================= */
+themeInit();
 $('providerList').innerHTML=PROVIDERS.map(pp=>'<option value="'+esc(pp.name)+'">').join('');buildNav();renderAll();
 /* MVP server sync: bila dibuka lewat http server lokal, data dimuat dari server (source of truth) lalu disimpan balik ke server setiap perubahan. Dibuka sebagai file -> tetap localStorage. */
 if(location.protocol.startsWith('http')){
@@ -1994,4 +2073,4 @@ Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,del
 Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
 
 Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal,dashCashShift,dashCashSet,dashCashSetToday});
-Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange}),openInstrumentCategory,saveInstrumentCategory,deleteInstrumentCategory,renderInstrumentCategories,normalizeMarkets});
+Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange}),openInstrumentCategory,saveInstrumentCategory,deleteInstrumentCategory,renderInstrumentCategories,normalizeMarkets,onMoneyInput,applyMoneyQuick,clearMoneyInput,toggleTheme});
