@@ -168,20 +168,38 @@ function dashCashSetToday(){dashCashMonth=monthKey();renderDashboard()}
 
 /* ================= NAV ================= */
 const NAV=[
- ['dashboard','Dashboard','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>','Ringkasan keuangan & kekayaan bersih Anda'],
- ['accounts','Rekening & Bank','<rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/>','Bank Indonesia, e-wallet, e-money & kartu kredit'],
- ['transactions','Transaksi','<path d="M7 4L3 8l4 4"/><path d="M3 8h13"/><path d="M17 20l4-4-4-4"/><path d="M21 16H8"/>','Catat, cari & kelola pemasukan dan pengeluaran'],
- ['budgets','Anggaran','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>','Atur limit bulanan per kategori pengeluaran'],
- ['investments','Investasi','<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>','Saham IDX & AS, pasar uang, kripto, emas, SBN'],
- ['dividends','Dividen','<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>','Tracker dividen saham IDX & AS — USD atau Rupiah'],
- ['goals','Goal Investasi','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>','Tagging fungsi investasi per tujuan (dana darurat, pensiun, dll.)'],
- ['report','Laporan PDF','<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>','Buat PDF ringkasan net worth untuk financial planner'],
- ['categories','Kategori','<path d="M20.6 13.4L11 3H4v7l9.6 10.4a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/>','Kelola kategori pemasukan & pengeluaran'],
- ['settings','Pengaturan','<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.06-.4.1-.8.1-1.2z"/>','Profil, kurs, ekspor & data Anda'],
+ ['dashboard','Ringkasan','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>','Net worth, arus kas bulan ini, goal & alokasi aset'],
+ ['cashflow','Arus Kas','<path d="M7 4L3 8l4 4"/><path d="M3 8h13"/><path d="M17 20l4-4-4-4"/><path d="M21 16H8"/>','Transaksi, anggaran bulanan & kategori'],
+ ['assets','Aset','<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>','Rekening, investasi, dividen & goal investasi'],
+ ['report','Laporan PDF','<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>','Ringkasan Siap Cetak / Kirim ke financial planner'],
+ ['settings','Pengaturan','<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.06-.4.1-.8.1-1.2z"/>','Profil, kurs, backup & tema'],
 ];
+
 let currentPage='dashboard';
 function buildNav(){
   $('mainNav').innerHTML=NAV.map(n=>`<button class="nav-btn ${currentPage===n[0]?'active':''}" onclick="go('${n[0]}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${n[2]}</svg><span>${n[1]}</span></button>`).join('');
+}
+/* ================= SUB NAVIGATION ================= */
+const SUBTABS={
+  cashflow:[['transactions','Transaksi'],['budgets','Anggaran'],['categories','Kategori']],
+  assets:[['accounts','Rekening'],['investments','Investasi'],['dividends','Dividen'],['goals','Goal']],
+};
+let subTab={cashflow:'transactions',assets:'accounts'};
+function setSubTab(page,tab){
+  subTab[page]=tab;
+  document.querySelectorAll('#page-'+page+' .subpane').forEach(p=>p.classList.toggle('hidden',p.dataset.sub!==tab));
+  document.querySelectorAll('#subnav-'+page+' button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  if(tab==='investments'||tab==='goals'){renderInvestments();renderGoals()}
+  else if(tab==='dividends')renderDividends();
+  else if(tab==='budgets')renderBudgets();
+  else if(tab==='accounts')renderAccounts();
+  else if(tab==='transactions')renderTransactions();
+  else if(tab==='categories')renderCategories();
+}
+function goTab(page,tab){subTab[page]=tab;go(page)}
+function renderSubNav(page){
+  const el=$('subnav-'+page);if(!el)return;
+  el.innerHTML=SUBTABS[page].map(([k,label])=>`<button data-tab="${k}" onclick="setSubTab('${page}','${k}')" class="subtab ${subTab[page]===k?'active':''}">${label}</button>`).join('');
 }
 function go(page){
   currentPage=page;buildNav();
@@ -189,6 +207,7 @@ function go(page){
   $('page-'+page).classList.remove('hidden');
   const meta=NAV.find(n=>n[0]===page);
   $('pageTitle').textContent=meta[1];$('pageSub').textContent=meta[3];
+  if(SUBTABS[page]){renderSubNav(page);setSubTab(page,subTab[page])}
   renderAll();window.scrollTo({top:0,behavior:'smooth'});
 }
 
@@ -556,19 +575,24 @@ function renderSettings(){
 }
 function renderAll(){
   if(currentPage==='dashboard')renderDashboard();
-  else if(currentPage==='accounts')renderAccounts();
-  else if(currentPage==='transactions')renderTransactions();
-  else if(currentPage==='budgets')renderBudgets();
-  else if(currentPage==='investments')renderInvestments();
-  else if(currentPage==='dividends')renderDividends();
-  else if(currentPage==='goals')renderGoals();
+  else if(currentPage==='cashflow')setSubTabRender('cashflow');
+  else if(currentPage==='assets')setSubTabRender('assets');
   else if(currentPage==='report')renderReport();
-  else if(currentPage==='categories')renderCategories();
   else if(currentPage==='settings')renderSettings();
-  // refresh side wealth always
   const t=totals();$('sideNetWorth').textContent=fmtShort(t.netWorth);$('sideNetWorth').style.color=t.netWorth<0?'#FDA4AF':'';
   $('sideNetWorthSub').textContent='dari '+state.accounts.length+' rekening · '+state.holdings.length+' investasi';
 }
+function setSubTabRender(page){
+  const k=subTab[page];
+  if(k==='transactions')renderTransactions();
+  else if(k==='budgets')renderBudgets();
+  else if(k==='categories')renderCategories();
+  else if(k==='accounts')renderAccounts();
+  else if(k==='investments')renderInvestments();
+  else if(k==='dividends')renderDividends();
+  else if(k==='goals')renderGoals();
+}
+
 
 /* ================= DIVIDENDS ================= */
 function setDivCurrency(c){state.settings.divCurrency=c;save();renderAll();toast('Dividen kini ditampilkan dalam <b>'+(c==='USD'?'US Dollar ($) — nominal asli saham AS':'Rupiah (Rp)')+'</b>'+(c==='IDR'?' · dikonversi dengan kurs saat ini '+fmtIDR(rate())+'/USD':'')+'.')}
@@ -1398,7 +1422,7 @@ function allocAllToGoal(){
 }
 function openAllocation(holdingId,goalId){
   if(!state.holdings.length){toast('Belum ada investasi. Tambahkan investasi dulu di halaman Investasi.',false);return}
-  if(!state.goals.length){toast('Buat goal dulu sebelum mengalokasikan investasi.',false);go('goals');openGoal();return}
+  if(!state.goals.length){toast('Buat goal dulu sebelum mengalokasikan investasi.',false);(subTab.assets='goals',go('assets'));openGoal();return}
   $('allocModalTitle').textContent='Atur Alokasi Goal';
   $('allocHolding').innerHTML=state.holdings.map(h=>`<option value="${h.id}">${esc(holdCode(h))} — ${esc(h.name)} (${h.currency}) · milik ${fmtNum(h.quantity)}</option>`).join('');
   $('allocAllGoal').innerHTML=state.goals.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
@@ -1884,7 +1908,7 @@ function saveHolding(e){
     }
   }
   recomputeHolding(target.id);
-  save();closeModals();go('investments');
+  save();closeModals();(subTab.assets='investments',go('assets'));
   if(merged)toast('<b>'+holdCode(target)+'</b> digabung ke posisi yang sudah ada — kini '+fmtNum(target.quantity)+' lembar @ rata-rata '+fmtNative(target.avgPrice,target.currency)+'. Pembelian tercatat di Riwayat Transaksi Investasi.');
   else if(holdingMode==='more')toast('Pembelian '+holdCode(target)+' tercatat — posisi kini '+fmtNum(target.quantity)+' lembar @ rata-rata '+fmtNative(target.avgPrice,target.currency)+'.');
   else toast('Investasi '+holdCode(target)+' ditambahkan dan pembeliannya tercatat di Riwayat Transaksi Investasi.');
@@ -1988,7 +2012,7 @@ function saveBudget(e){
   const editId=$('budCategory').dataset.editId;
   if(editId){state.budgets=state.budgets.map(b=>b.id===editId?{...b,categoryId:catId,month:mo,amount:amt}:b)}
   else state.budgets.push({id:uid(),categoryId:catId,month:mo,amount:amt});
-  state.settings.budgetMonth=mo;save();closeModals();go('budgets');toast('Anggaran tersimpan untuk '+fmtMonth(mo)+'.');return false;
+  state.settings.budgetMonth=mo;save();closeModals();(subTab.cashflow='budgets',go('cashflow'));toast('Anggaran tersimpan untuk '+fmtMonth(mo)+'.');return false;
 }
 function deleteBudget(id){if(!confirm('Hapus anggaran ini?'))return;state.budgets=state.budgets.filter(b=>b.id!==id);save();renderAll();toast('Anggaran dihapus.')}
 
@@ -2109,7 +2133,7 @@ function importCSV(ev){
       function txTypeFix(t){return t}
       state.transactions.push(tx);applyTx(tx,1);added++;
     });
-    save();go('transactions');toast(`Import selesai: ${added} transaksi ditambahkan${skipped?', '+skipped+' baris dilewati':''}. Periksa rekeningnya — import masuk ke rekening aset pertama, ubah lewat Edit bila perlu.`);
+    save();(subTab.cashflow='transactions',go('cashflow'));toast(`Import selesai: ${added} transaksi ditambahkan${skipped?', '+skipped+' baris dilewati':''}. Periksa rekeningnya — import masuk ke rekening aset pertama, ubah lewat Edit bila perlu.`);
   });
   ev.target.value='';
 }
@@ -2159,4 +2183,4 @@ Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,del
 Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
 
 Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal,dashCashShift,dashCashSet,dashCashSetToday});
-Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange}),openInstrumentCategory,saveInstrumentCategory,deleteInstrumentCategory,renderInstrumentCategories,normalizeMarkets,onMoneyInput,applyMoneyQuick,clearMoneyInput,toggleTheme,applyChartTheme,getChart:(id)=>charts[id]});
+Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange}),openInstrumentCategory,saveInstrumentCategory,deleteInstrumentCategory,goTab,setSubTab,renderSubNav,renderInstrumentCategories,normalizeMarkets,onMoneyInput,applyMoneyQuick,clearMoneyInput,toggleTheme,applyChartTheme,getChart:(id)=>charts[id]});

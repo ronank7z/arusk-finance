@@ -200,3 +200,42 @@ table td.font-bold,table td{font-variant-numeric:tabular-nums}
 .money-quick:hover{border-color:#0F766E;color:#0F766E}
 .dark .money-quick{background:#162033;border-color:#334155;color:#CBD5E1}
 .dark .money-quick:hover{border-color:#2DD4BF;color:#5EEAD4}
+
+/* --- Kompak & nyaman: hilangkan white space berlebih --- */
+main>div.max-w-\[1400px\]{padding-top:1rem!important;padding-bottom:1.25rem!important}
+main>div.max-w-\[1400px\]>.card.mt-5{margin-top:1rem!important}
+.card{padding:1.125rem!important}
+@media(min-width:1024px){.card{padding:1.25rem!important}}
+.mb-5{margin-bottom:1rem!important}.mt-5{margin-top:1rem!important}
+.mt-6{margin-top:1.25rem!important}.mb-6{margin-bottom:1.25rem!important}
+.py-14,.py-10{padding-top:2rem!important;padding-bottom:2rem!important}
+header{padding-top:.7rem!important;padding-bottom:.7rem!important}
+footer{padding-bottom:1rem!important;padding-top:.5rem!important}
+
+/* Sub-navigasi tab */
+.subnav{display:flex;gap:.375rem;overflow-x:auto;padding:.25rem;background:rgba(148,163,184,.14);border-radius:999px;width:fit-content;max-width:100%;scrollbar-width:none}
+.subnav::-webkit-scrollbar{display:none}
+.subtab{padding:.45rem 1rem;border-radius:999px;font-size:13px;font-weight:700;color:#64748B;background:transparent;cursor:pointer;white-space:nowrap;transition:.15s}
+.subtab:hover{color:#0F766E}
+.subtab.active{background:#0F766E;color:#fff;box-shadow:0 2px 8px rgba(15,118,110,.25)}
+.dark .subtab{color:#9AA9BE}
+.dark .subtab.active{background:#157F76;color:#F2F8F7}
+.subpane>*:first-child{margin-top:0!important}
+
+/* Navigasi nyaman: sidebar desktop + bottom bar mobile */
+@media(max-width:900px){
+  #sidebar{position:sticky!important;top:0!important;padding-bottom:0!important;width:100%!important}
+  #sidebar .side-hide{display:none!important}
+  #sidebar nav{flex-direction:row!important;overflow-x:auto;padding:6px 10px!important;gap:4px!important;justify-content:space-between}
+  #sidebar nav .nav-btn{width:auto!important;flex:1 0 auto;justify-content:center;padding:8px 10px!important;font-size:12px!important;gap:6px!important}
+  #sidebar nav .nav-btn svg{width:16px!important;height:16px!important}
+  #sidebar .px-6.pt-7.pb-5{padding:.5rem 1rem!important}
+  #sidebar #sideAvatar{display:none}
+  header{position:static!important}
+}
+@media(max-width:520px){
+  #sidebar nav .nav-btn span{font-size:11px}
+  #sidebar nav .nav-btn{flex:1 1 0;min-width:0}
+  .subnav{width:100%}
+  .subtab{flex:1;text-align:center;padding:.45rem .5rem}
+}

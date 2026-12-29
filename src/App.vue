@@ -91,7 +91,7 @@ onMounted(async () => { await import('./legacy.js'); });
 
       <!-- ===== DASHBOARD ===== -->
       <section id="page-dashboard" class="page">
-        <div id="onboardBanner" class="hidden mb-5 rounded-3xl bg-gradient-to-r from-teal-700 to-emerald-600 text-white p-6 lg:p-7 shadow-lg">
+<div id="onboardBanner" class="hidden mb-5 rounded-3xl bg-gradient-to-r from-teal-700 to-emerald-600 text-white p-6 lg:p-7 shadow-lg">
           <div class="font-display font-extrabold text-xl">Mulai dari nol — tiga langkah:</div>
           <div class="grid sm:grid-cols-3 gap-3 mt-4">
             <button onclick="openAccount()" class="text-left bg-white/10 hover:bg-white/20 border border-white/20 rounded-2xl p-4 transition"><div class="font-extrabold">1 · Tambah Rekening Manual</div><div class="text-[13px] text-teal-50/90 mt-1">Bank, e-wallet, e-money, kartu kredit — isi saldo sendiri.</div></button>
@@ -124,7 +124,7 @@ onMounted(async () => { await import('./legacy.js'); });
               </div>
               <div class="mt-6">
                 <div class="flex justify-between text-[11px] font-semibold text-slate-400 mb-2"><span>TREN KEKAYAAN BERSIH · 6 BULAN</span><span id="heroSparkLabel"></span></div>
-                <div class="h-[90px]"><canvas id="sparkChart"></canvas></div>
+                <div class="h-[72px]"><canvas id="sparkChart"></canvas></div>
               </div>
             </div>
           </div>
@@ -171,7 +171,7 @@ onMounted(async () => { await import('./legacy.js'); });
             <div class="h-[260px] mt-4"><canvas id="cashflowChart"></canvas></div>
           </div>
           <div class="card p-6">
-            <div class="flex items-center justify-between"><h3 class="font-bold">Rekening &amp; E-Wallet</h3><button onclick="go('accounts')" class="text-[13px] font-bold text-teal-700 hover:underline">Lihat semua →</button></div>
+            <div class="flex items-center justify-between"><h3 class="font-bold">Rekening &amp; E-Wallet</h3><button onclick="goTab('assets','accounts')" class="text-[13px] font-bold text-teal-700 hover:underline">Lihat semua →</button></div>
             <div id="dashAccounts" class="mt-4 space-y-3"></div>
           </div>
         </div>
@@ -179,7 +179,7 @@ onMounted(async () => { await import('./legacy.js'); });
         <div class="card p-6 mt-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div><h3 class="font-display font-extrabold text-lg">Goal Investasi</h3><p class="text-[12px] text-slate-500">Progress dana per tujuan — Dana Darurat, Pensiun, dll.</p></div>
-            <div class="flex gap-2"><button onclick="go('goals')" class="btn-ghost text-[13px]">Buka Goal</button><button onclick="openGoal()" class="btn-primary text-[13px]">＋ Goal</button></div>
+            <div class="flex gap-2"><button onclick="goTab('assets','goals')" class="btn-ghost text-[13px]">Buka Goal</button><button onclick="openGoal()" class="btn-primary text-[13px]">＋ Goal</button></div>
           </div>
           <div id="dashGoals" class="mt-4"></div>
         </div>
@@ -187,40 +187,29 @@ onMounted(async () => { await import('./legacy.js'); });
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div><h3 class="font-display font-extrabold text-lg">Dividend Tracker</h3>
             <p class="text-[12px] text-slate-500">Dividen diterima dari saham IDX &amp; AS · ditampilkan dalam <b id="dashDivCurLabel">USD</b> — ganti USD/Rupiah di halaman Dividen</p></div>
-            <div class="flex gap-2"><button onclick="go('dividends')" class="btn-ghost text-[13px]">Buka Tracker</button><button onclick="openDividend()" class="btn-primary text-[13px]">＋ Catat Dividen</button></div>
+            <div class="flex gap-2"><button onclick="goTab('assets','dividends')" class="btn-ghost text-[13px]">Buka Tracker</button><button onclick="openDividend()" class="btn-primary text-[13px]">＋ Catat Dividen</button></div>
           </div>
           <div id="dashDividends" class="mt-4"></div>
         </div>
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 mt-5 pb-4">
           <div class="card p-6">
-            <div class="flex items-center justify-between"><h3 class="font-bold">Portofolio Teratas</h3><button onclick="go('investments')" class="text-[13px] font-bold text-teal-700 hover:underline">Lihat →</button></div>
+            <div class="flex items-center justify-between"><h3 class="font-bold">Portofolio Teratas</h3><button onclick="goTab('assets','investments')" class="text-[13px] font-bold text-teal-700 hover:underline">Lihat →</button></div>
             <div id="dashHoldings" class="mt-4 space-y-3"></div>
           </div>
           <div class="card p-6">
-            <div class="flex items-center justify-between"><h3 class="font-bold">Progres Anggaran</h3><button onclick="go('budgets')" class="text-[13px] font-bold text-teal-700 hover:underline">Atur →</button></div>
+            <div class="flex items-center justify-between"><h3 class="font-bold">Progres Anggaran</h3><button onclick="goTab('cashflow','budgets')" class="text-[13px] font-bold text-teal-700 hover:underline">Atur →</button></div>
             <div id="dashBudgets" class="mt-4 space-y-4"></div>
           </div>
           <div class="card p-6">
-            <div class="flex items-center justify-between"><h3 class="font-bold">Transaksi Terakhir</h3><button onclick="go('transactions')" class="text-[13px] font-bold text-teal-700 hover:underline">Lihat →</button></div>
+            <div class="flex items-center justify-between"><h3 class="font-bold">Transaksi Terakhir</h3><button onclick="goTab('cashflow','transactions')" class="text-[13px] font-bold text-teal-700 hover:underline">Lihat →</button></div>
             <div id="dashRecent" class="mt-3 divide-y divide-slate-100"></div>
           </div>
         </div>
-      </section>
+</section>
 
-      <!-- ===== ACCOUNTS ===== -->
-      <section id="page-accounts" class="page hidden">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6" id="accSummary"></div>
-        <div class="card p-6 mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div><h3 class="font-display font-extrabold text-lg">Rekening Dikelola Manual</h3>
-          <p class="text-[13px] text-slate-500 mt-1 max-w-2xl">Tambahkan bank (BCA, Mandiri, BRI, BNI, CIMB, Jenius, Jago, SeaBank…), e-wallet (GoPay, OVO, DANA, ShopeePay, LinkAja), e-money (Mandiri e-Money, BRIZZI, TapCash), tunai, kartu kredit, atau pinjaman — lalu sesuaikan saldo kapan pun lewat Edit. Mutasi juga bisa masuk lewat import CSV di menu Transaksi.</p></div>
-          <button onclick="openAccount()" class="btn-primary">＋ Tambah Rekening Manual</button>
-        </div>
-        <div id="accountsGroups" class="space-y-8 pb-4"></div>
-      </section>
-
-      <!-- ===== TRANSACTIONS ===== -->
-      <section id="page-transactions" class="page hidden">
-        <div class="grid grid-cols-3 gap-4 mb-5" id="txSummary"></div>
+<section id="page-cashflow" class="page hidden">
+  <div id="subnav-cashflow" class="subnav mb-4"></div>
+  <div class="subpane" data-sub="transactions"><div class="grid grid-cols-3 gap-4 mb-5" id="txSummary"></div>
         <div class="card p-5 mb-5">
           <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
             <div class="col-span-2"><label class="label">Cari</label><input id="txQ" class="input" placeholder="Cari catatan, kategori…" oninput="renderTransactions()"></div>
@@ -240,12 +229,8 @@ onMounted(async () => { await import('./legacy.js'); });
         <div class="card overflow-hidden min-w-0">
           <div class="table-scroll w-full overflow-x-auto"><table class="w-full min-w-[820px]"><thead><tr class="bg-slate-50/70 whitespace-nowrap"><th>Tanggal</th><th>Catatan</th><th>Kategori</th><th>Rekening</th><th class="!text-right">Nominal</th><th></th></tr></thead><tbody id="txTable"></tbody></table></div>
           <div id="txEmpty" class="hidden text-center py-16 text-slate-400"><div class="text-4xl mb-2">🧾</div><div class="font-semibold text-slate-600">Belum ada transaksi</div><p class="text-sm mt-1">Tambahkan pemasukan / pengeluaran pertama Anda.</p></div>
-        </div>
-      </section>
-
-      <!-- ===== BUDGETS ===== -->
-      <section id="page-budgets" class="page hidden">
-        <div class="card p-6 mb-5 flex flex-wrap items-end gap-4">
+        </div></div>
+  <div class="subpane hidden" data-sub="budgets"><div class="card p-6 mb-5 flex flex-wrap items-end gap-4">
           <div><label class="label">Bulan Anggaran</label><input id="budgetMonth" type="month" class="input !w-[190px]" onchange="state.settings.budgetMonth=this.value;save();renderBudgets()"></div>
           <div class="flex-1 min-w-[220px]">
             <div class="flex justify-between text-[13px] font-semibold mb-2"><span id="budgetOverallLabel">Total terpakai</span><span id="budgetOverallVal"></span></div>
@@ -254,12 +239,32 @@ onMounted(async () => { await import('./legacy.js'); });
           <button onclick="openBudget()" class="btn-primary">＋ Atur Anggaran</button>
         </div>
         <div id="budgetGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-4"></div>
-        <div id="budgetNoBudget" class="card p-6 mt-2"></div>
-      </section>
+        <div id="budgetNoBudget" class="card p-6 mt-2"></div></div>
+  <div class="subpane hidden" data-sub="categories"><div class="grid grid-cols-1 lg:grid-cols-2 gap-5 pb-4">
+          <div class="card p-6"><h3 class="font-display font-extrabold text-lg text-emerald-700">● Kategori Pemasukan</h3><div id="catIncome" class="mt-4 space-y-2"></div></div>
+          <div class="card p-6"><h3 class="font-display font-extrabold text-lg text-rose-700">● Kategori Pengeluaran</h3><div id="catExpense" class="mt-4 space-y-2"></div></div>
+        </div>
+        <div class="card p-6">
+          <h3 class="font-bold">Tambah Kategori Baru</h3>
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-4 items-end">
+            <div class="col-span-2"><label class="label">Nama Kategori</label><input id="newCatName" class="input" placeholder="mis. Transport Online, Kesehatan, Hadiah…"></div>
+            <div><label class="label">Tipe</label><select id="newCatType" class="input"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select></div>
+            <div><label class="label">Warna</label><input id="newCatColor" type="color" class="input !p-1 h-[44px]" value="#0F766E"></div>
+            <button onclick="addCategory()" class="btn-primary">＋ Tambah Kategori</button>
+          </div>
+        </div></div>
+</section>
 
-      <!-- ===== INVESTMENTS ===== -->
-      <section id="page-investments" class="page hidden">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5" id="invSummary"></div>
+<section id="page-assets" class="page hidden">
+  <div id="subnav-assets" class="subnav mb-4"></div>
+  <div class="subpane" data-sub="accounts"><div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6" id="accSummary"></div>
+        <div class="card p-6 mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div><h3 class="font-display font-extrabold text-lg">Rekening Dikelola Manual</h3>
+          <p class="text-[13px] text-slate-500 mt-1 max-w-2xl">Tambahkan bank (BCA, Mandiri, BRI, BNI, CIMB, Jenius, Jago, SeaBank…), e-wallet (GoPay, OVO, DANA, ShopeePay, LinkAja), e-money (Mandiri e-Money, BRIZZI, TapCash), tunai, kartu kredit, atau pinjaman — lalu sesuaikan saldo kapan pun lewat Edit. Mutasi juga bisa masuk lewat import CSV di menu Transaksi.</p></div>
+          <button onclick="openAccount()" class="btn-primary">＋ Tambah Rekening Manual</button>
+        </div>
+        <div id="accountsGroups" class="space-y-8 pb-4"></div></div>
+  <div class="subpane hidden" data-sub="investments"><div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5" id="invSummary"></div>
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-5">
           <div class="xl:col-span-2 card p-6">
             <div class="flex flex-wrap justify-between gap-2"><div><h3 class="font-bold">Nilai Portofolio vs Modal</h3>
@@ -307,12 +312,8 @@ onMounted(async () => { await import('./legacy.js'); });
           <div class="table-scroll w-full overflow-x-auto mt-2"><table class="w-full min-w-[920px]"><thead><tr class="bg-slate-50/70 whitespace-nowrap"><th>Tanggal</th><th>Tipe</th><th>Aset</th><th class="!text-right">Jumlah</th><th class="!text-right">Harga/Unit</th><th class="!text-right">Fee</th><th class="!text-right">Total</th><th>Rekening</th><th></th></tr></thead><tbody id="invTxTable"></tbody></table></div>
           <div id="invTxEmpty" class="hidden text-center py-10 text-slate-400"><div class="font-semibold text-slate-600">Belum ada transaksi investasi</div><p class="text-sm mt-1">Klik “＋ Beli / Tambah Investasi” untuk mencatat pembelian pertama.</p></div>
           <p class="text-[12px] text-slate-400 px-6 pb-5">Menambah ticker yang sudah dimiliki akan menggabung ke posisi yang sama dengan harga rata-rata baru terhitung otomatis. Ubah/hapus transaksi lama akan menghitung ulang posisi.</p>
-        </div>
-      </section>
-
-      <!-- ===== DIVIDENDS ===== -->
-      <section id="page-dividends" class="page hidden">
-        <div class="card p-5 mb-5 flex flex-wrap items-center gap-4">
+        </div></div>
+  <div class="subpane hidden" data-sub="dividends"><div class="card p-5 mb-5 flex flex-wrap items-center gap-4">
           <div class="mr-auto">
             <div class="font-bold">Mata Uang Tampilan Dividen</div>
             <p id="divRateInfo" class="text-[12px] text-slate-500 mt-0.5"></p>
@@ -341,12 +342,8 @@ onMounted(async () => { await import('./legacy.js'); });
           <div class="table-scroll w-full overflow-x-auto"><table class="w-full min-w-[920px]"><thead><tr class="bg-slate-50/70 whitespace-nowrap"><th>Tanggal</th><th>Aset</th><th class="!text-right">Per Lembar × Saham</th><th class="!text-right">Kotor</th><th class="!text-right">Pajak</th><th class="!text-right">Net Diterima</th><th></th></tr></thead><tbody id="divTable"></tbody></table></div>
           <div id="divEmpty" class="hidden text-center py-14 text-slate-400"><div class="text-5xl mb-2 font-black text-slate-200">%</div><div class="font-semibold text-slate-600">Belum ada dividen tercatat</div><p class="text-sm mt-1">Catat dividen pertama saham IDX/AS Anda — tombol +Dividen juga ada di tiap baris halaman Investasi.</p></div>
         </div>
-        <p class="text-[12px] text-slate-400 mt-4 pb-4">Konversi USD↔IDR memakai kurs saat ini (<span id="divRateInfo2"></span>) — perbarui di Pengaturan atau saat “Ambil Harga Real-Time”. Pajak bawaan: IDX 10%, AS 30% (withholding) — bisa diubah per catatan.</p>
-      </section>
-
-      <!-- ===== INVESTMENT GOALS ===== -->
-      <section id="page-goals" class="page hidden">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <p class="text-[12px] text-slate-400 mt-4 pb-4">Konversi USD↔IDR memakai kurs saat ini (<span id="divRateInfo2"></span>) — perbarui di Pengaturan atau saat “Ambil Harga Real-Time”. Pajak bawaan: IDX 10%, AS 30% (withholding) — bisa diubah per catatan.</p></div>
+  <div class="subpane hidden" data-sub="goals"><div class="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div><h3 class="font-display font-extrabold text-xl">Goal Investasi</h3><p class="text-[13px] text-slate-500 mt-1 max-w-2xl">Tag fungsi tiap investasi per tujuan — satu goal bisa berisi gabungan saham, RDPU, RDPT, emas, dll. Satu investasi juga bisa dibagi ke beberapa goal.</p></div>
           <button class="btn-primary" onclick="openGoal()">＋ Tambah Goal</button>
         </div>
@@ -356,12 +353,11 @@ onMounted(async () => { await import('./legacy.js'); });
           <h3 class="font-bold mb-1">Belum Teralokasi ke Goal</h3>
           <p class="text-[12px] text-slate-400 mb-4">Investasi yang jumlahnya belum penuh ter-tag. Klik Atur Goal untuk membaginya.</p>
           <div id="goalUnallocated"></div>
-        </div>
-      </section>
+        </div></div>
+</section>
 
-      <!-- ===== REPORT / PDF ===== -->
-      <section id="page-report" class="page hidden">
-        <div class="card p-6 mb-5">
+<section id="page-report" class="page hidden">
+<div class="card p-6 mb-5">
           <h3 class="font-display font-extrabold text-lg">Laporan PDF — Ringkasan Net Worth</h3>
           <p class="text-[13px] text-slate-500 mt-1 max-w-3xl">Buat PDF ringkasan keuangan Anda untuk dibagikan ke financial planner: posisi net worth, arus kas per kategori, aktivitas investasi &amp; dividen, anggaran vs realisasi, tren bulanan, dan lampiran transaksi pada periode yang dipilih.</p>
           <div class="mt-5">
@@ -402,28 +398,10 @@ onMounted(async () => { await import('./legacy.js'); });
             <li>Perbarui harga investasi dulu (menu Investasi → Ambil Harga Real-Time) agar angka di PDF memakai harga terbaru.</li>
           </ul>
         </div>
-      </section>
+</section>
 
-      <!-- ===== CATEGORIES ===== -->
-      <section id="page-categories" class="page hidden">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 pb-4">
-          <div class="card p-6"><h3 class="font-display font-extrabold text-lg text-emerald-700">● Kategori Pemasukan</h3><div id="catIncome" class="mt-4 space-y-2"></div></div>
-          <div class="card p-6"><h3 class="font-display font-extrabold text-lg text-rose-700">● Kategori Pengeluaran</h3><div id="catExpense" class="mt-4 space-y-2"></div></div>
-        </div>
-        <div class="card p-6">
-          <h3 class="font-bold">Tambah Kategori Baru</h3>
-          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-4 items-end">
-            <div class="col-span-2"><label class="label">Nama Kategori</label><input id="newCatName" class="input" placeholder="mis. Transport Online, Kesehatan, Hadiah…"></div>
-            <div><label class="label">Tipe</label><select id="newCatType" class="input"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select></div>
-            <div><label class="label">Warna</label><input id="newCatColor" type="color" class="input !p-1 h-[44px]" value="#0F766E"></div>
-            <button onclick="addCategory()" class="btn-primary">＋ Tambah Kategori</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===== SETTINGS ===== -->
-      <section id="page-settings" class="page hidden">
-        <ServerStatusCard />
+<section id="page-settings" class="page hidden">
+<ServerStatusCard />
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 pb-4">
           <div class="card p-6">
             <h3 class="font-display font-extrabold text-lg">Profil &amp; Mata Uang</h3>
@@ -461,7 +439,7 @@ onMounted(async () => { await import('./legacy.js'); });
             <p class="text-sm text-slate-600 mt-3 leading-relaxed">Platform all-in-one untuk melacak kekayaan bersih: rekening bank Indonesia (BCA, Mandiri, BRI, BNI, CIMB Niaga, Danamon, Permata, Jenius, Jago, Blu, SeaBank, BSI), e-wallet (GoPay, OVO, DANA, ShopeePay, LinkAja), e-money (Mandiri e-Money, BRIZZI, TapCash), kartu kredit &amp; pinjaman, pemasukan/pengeluaran manual, anggaran per kategori, serta tracker investasi saham IDX, saham AS, reksa dana &amp; pasar uang, SBN, kripto, emas, dividend tracker dengan tampilan USD/Rupiah, dan pencairan investasi dengan realisasi laba/rugi. Data tersimpan di server lokal MVP (SQLite `data/arusk.db`, hanya di mesin Anda) saat dibuka lewat server, atau di localStorage browser saat dibuka langsung sebagai file.</p>
           </div>
         </div>
-      </section>
+</section>
 
     </div>
     <footer class="text-center text-[12px] text-slate-400 pb-8 px-6">ArusKu · <span id="storageModeLabel">Data di browser (localStorage)</span> · Bukan nasihat investasi — lakukan riset sebelum berinvestasi</footer>
