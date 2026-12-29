@@ -1939,26 +1939,45 @@ async function yahooPrice(symbol){
   if(s<0||en<0)throw new Error('bad response');
   return parseYahoo(JSON.parse(txt.slice(s,en+1)));
 }
+async function fetchGoogleFX(){
+  // Google Finance USD/IDR: dibaca lewat CORS proxy reader (gratis, tanpa API key).
+  // Contoh baris: "18,480.0000" tepat di bawah "United States Dollar / Indonesian Rupiah".
+  const r=await fetchTimeout('https://r.jina.ai/https://www.google.com/finance/quote/USD-IDR',25000);
+  if(!r.ok)throw new Error('google finance http '+r.status);
+  const txt=await r.text();
+  const i=txt.indexOf('United States Dollar / Indonesian Rupiah');
+  if(i<0)throw new Error('pair USD/IDR tidak ditemukan');
+  const seg=txt.slice(i,i+400);
+  const m=seg.match(/\b([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]{4,6}(?:\.[0-9]+)?)\b/);
+  if(!m)throw new Error('harga USD/IDR tidak ditemukan');
+  const idr=Number(m[1].replace(/,/g,''));
+  if(!(idr>1000&&idr<100000))throw new Error('nilai USD/IDR tidak wajar');
+  return {idr,source:'Google Finance'};
+}
+async function fetchErApiFX(){
+  const r=await fetchTimeout('https://open.er-api.com/v6/latest/USD',12000);
+  const j=await r.json();const idr=Number(j&&j.rates&&j.rates.IDR);
+  if(!(idr>0&&isFinite(idr)))throw new Error('kurs tidak tersedia');
+  return {idr,source:'open.er-api.com'};
+}
 async function refreshFX(){
-  try{
-    const r=await fetchTimeout('https://open.er-api.com/v6/latest/USD',12000);
-    const j=await r.json();
-    const idr=Number(j&&j.rates&&j.rates.IDR);
-    if(idr>0&&isFinite(idr)){
+  for(const fn of [fetchGoogleFX,fetchErApiFX]){
+    try{
+      const {idr,source}=await fn();
       const oldRate=rate();const next=Math.round(idr);
       state.settings.usdRate=next;state.settings.fxUpdatedAt=new Date().toISOString();
-      // Render ULANG seluruh angka yang bergantung pada kurs sebelum simpan & toast
+      state.settings.fxSource=source;
       applyFXChange(oldRate,next);
       save();return next;
-    }
-  }catch(e){}
+    }catch(e){/* coba sumber berikutnya */}
+  }
   return null;
 }
 function applyFXChange(oldRate,newRate){
   // Semua turunan kurs: nilai investasi USD, P/L, total aset, net worth, dividen, goals, laporan, header
   if($('setUsdRate'))$('setUsdRate').value=newRate;
   if($('fxRateLabel'))$('fxRateLabel').textContent='USD/IDR '+newRate.toLocaleString('id-ID');
-  if($('fxUpdatedLabel'))$('fxUpdatedLabel').textContent=state.settings.fxUpdatedAt?('Kurs diperbarui: '+new Date(state.settings.fxUpdatedAt).toLocaleString('id-ID')):'Kurs masih manual';
+  if($('fxUpdatedLabel'))$('fxUpdatedLabel').textContent=state.settings.fxUpdatedAt?('Kurs '+(state.settings.fxSource||'online')+': '+new Date(state.settings.fxUpdatedAt).toLocaleString('id-ID')):'Kurs masih manual';
   const t=totals();
   if($('sideNetWorth')){$('sideNetWorth').textContent=fmtShort(t.netWorth);$('sideNetWorth').style.color=t.netWorth<0?'#FDA4AF':''}
   if($('sideNetWorthSub'))$('sideNetWorthSub').textContent='dari '+state.accounts.length+' rekening · '+state.holdings.length+' investasi';
@@ -1980,7 +1999,7 @@ async function refreshFXBtn(){
   if(b){b.disabled=false;b.textContent='⟳ Perbarui Kurs USD/IDR (Online)'}
   renderSettings();
   applyFXChange(before,rate());
-  toast(r&&r!==before?('Kurs USD/IDR diperbarui: <b>'+rate().toLocaleString('id-ID')+'</b> (dari '+before.toLocaleString('id-ID')+') — seluruh nilai USD, portofolio, dividen & net worth dihitung ulang.'):(r?'Kurs USD/IDR tetap <b>'+rate().toLocaleString('id-ID')+'</b> (sama seperti sumber online).':'Gagal mengambil kurs — koneksi ke open.er-api.com terputus; kurs lama '+rate().toLocaleString('id-ID')+' tetap dipakai.'),!!r);
+  toast(r?('Kurs USD/IDR dari <b>'+(state.settings.fxSource||'Google Finance')+'</b>: <b>'+rate().toLocaleString('id-ID')+'</b>'+(r!==before?' (dari '+before.toLocaleString('id-ID')+')':'')+' — seluruh nilai USD, portofolio, dividen & net worth dihitung ulang.'):'Gagal mengambil kurs dari Google Finance & fallback; kurs lama '+rate().toLocaleString('id-ID')+' tetap dipakai.',!!r);
 }
 const COINGECKO_IDS={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',USDT:'tether',XRP:'ripple',DOGE:'dogecoin',ADA:'cardano',BNB:'binancecoin'};
 const MANUAL_MARKETS=['RDPU','RDPT','SBN'];
