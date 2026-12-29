@@ -99,12 +99,12 @@ onMounted(async () => { await import('./legacy.js'); });
             <button onclick="openHoldingNew()" class="text-left bg-white/10 hover:bg-white/20 border border-white/20 rounded-2xl p-4 transition"><div class="font-extrabold">3 · Tambah Investasi</div><div class="text-[13px] text-teal-50/90 mt-1">Saham IDX/AS, kripto, emas — harga bisa diambil online.</div></button>
           </div>
         </div>
-        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
-          <!-- Hero net worth -->
-          <div class="xl:col-span-2 rounded-3xl overflow-hidden relative text-white self-start" style="background:linear-gradient(120deg,#0A1120 0%,#0B2536 45%,#0F766E 110%)">
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start pb-4">
+          <div class="flex flex-col gap-4 min-w-0">
+            <div class="rounded-3xl overflow-hidden relative text-white" style="background:linear-gradient(120deg,#0A1120 0%,#0B2536 45%,#0F766E 110%)">
             <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-teal-400/20 blur-2xl"></div>
             <div class="absolute right-40 -bottom-24 w-56 h-56 rounded-full bg-cyan-400/10 blur-2xl"></div>
-            <div class="relative p-6 lg:p-7">
+            <div class="relative p-7 lg:p-9">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div class="text-[12px] font-bold tracking-widest text-teal-300 uppercase">Total Kekayaan Bersih · Net Worth</div>
@@ -117,20 +117,38 @@ onMounted(async () => { await import('./legacy.js'); });
                   <div id="healthLabel" class="text-[12px] text-teal-200 font-semibold"></div>
                 </div>
               </div>
-              <div class="grid grid-cols-3 gap-4 mt-5 rounded-2xl bg-white/5 border border-white/10 p-4 backdrop-blur">
+              <div class="grid grid-cols-3 gap-4 mt-8 rounded-2xl bg-white/5 border border-white/10 p-4 backdrop-blur">
                 <div><div class="text-[11px] text-slate-400 font-semibold">TOTAL ASET</div><div id="heroAssets" class="font-bold mt-1 text-[15px] lg:text-lg text-emerald-300">—</div></div>
                 <div><div class="text-[11px] text-slate-400 font-semibold">TOTAL UTANG</div><div id="heroLiab" class="font-bold mt-1 text-[15px] lg:text-lg text-rose-300">—</div></div>
                 <div><div class="text-[11px] text-slate-400 font-semibold">RASIO UTANG</div><div id="heroDebtRatio" class="font-bold mt-1 text-[15px] lg:text-lg">—</div></div>
               </div>
-              <div class="mt-5 flex flex-col">
-                <div class="flex justify-between text-[11px] font-semibold text-slate-400 mb-2"><span>TREN KEKAYAAN BERSIH · 6 BULAN</span><span id="heroSparkLabel" class="font-mono"></span></div>
-                <div class="h-[110px] lg:h-[128px] relative"><canvas id="sparkChart" class="!absolute !inset-0"></canvas></div>
+              <div class="mt-6">
+                <div class="flex justify-between text-[11px] font-semibold text-slate-400 mb-2"><span>TREN KEKAYAAN BERSIH · 6 BULAN</span><span id="heroSparkLabel"></span></div>
+                <div class="h-[105px]"><canvas id="sparkChart"></canvas></div>
               </div>
             </div>
           </div>
-          <!-- Monthly summary -->
-          <div class="flex flex-col">
-            <div class="card p-6 h-full">
+            <div class="card p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 class="font-bold">Arus Kas 6 Bulan Terakhir</h3><p class="text-[12px] text-slate-500">Pemasukan vs pengeluaran per bulan</p></div>
+              <div class="flex gap-4 text-[12px] font-semibold"><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500"></span>Masuk</span><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-500"></span>Keluar</span></div>
+            </div>
+            <div class="h-[200px] mt-3"><canvas id="cashflowChart"></canvas></div>
+          </div>
+            <div class="card p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div><h3 class="font-display font-extrabold text-lg">Goal Investasi</h3><p class="text-[12px] text-slate-500">Progress dana per tujuan — Dana Darurat, Pensiun, dll.</p></div>
+            <div class="flex gap-2"><button onclick="goTab('assets','goals')" class="btn-ghost text-[13px]">Buka Goal</button><button onclick="openGoal()" class="btn-primary text-[13px]">＋ Goal</button></div>
+          </div>
+          <div id="dashGoals" class="mt-4"></div>
+        </div>
+            <div class="card p-5">
+            <div class="flex items-center justify-between"><h3 class="font-bold">Progres Anggaran</h3><button onclick="goTab('cashflow','budgets')" class="text-[13px] font-bold text-teal-700 hover:underline">Atur →</button></div>
+            <div id="dashBudgets" class="mt-4 space-y-4"></div>
+          </div>
+          </div>
+          <div class="flex flex-col gap-4 min-w-0">
+            <div class="card p-5">
               <div class="flex items-center justify-between"><h3 class="font-bold" id="dashCashTitle">Arus Kas Bulan Ini</h3><span id="dashMonthLabel" class="badge bg-teal-50 text-teal-700"></span></div>
               <div class="flex items-center gap-2 mt-3">
                 <button class="btn-ghost !px-3 !py-1.5 text-[13px]" onclick="dashCashShift(-1)" aria-label="Bulan sebelumnya">‹</button>
@@ -150,32 +168,19 @@ onMounted(async () => { await import('./legacy.js'); });
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-
-        <!-- Cashflow chart + accounts -->
-        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 mt-5">
-          <div class="xl:col-span-2 card p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div><h3 class="font-bold">Arus Kas 6 Bulan Terakhir</h3><p class="text-[12px] text-slate-500">Pemasukan vs pengeluaran per bulan</p></div>
-              <div class="flex gap-4 text-[12px] font-semibold"><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500"></span>Masuk</span><span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-500"></span>Keluar</span></div>
+            <div class="card p-5">
+              <h3 class="font-bold mb-1">Alokasi Aset</h3>
+              <p class="text-[12px] text-slate-500 mb-4">Di mana kekayaan Anda ditempatkan</p>
+              <div class="flex items-center gap-4">
+                <div class="w-[110px] h-[110px] flex-shrink-0 relative"><canvas id="allocChart"></canvas></div>
+                <div id="allocLegend" class="flex-1 space-y-2 text-[13px] min-w-0"></div>
+              </div>
             </div>
-            <div class="h-[260px] mt-4"><canvas id="cashflowChart"></canvas></div>
-          </div>
-          <div class="card p-6">
+            <div class="card p-5">
             <div class="flex items-center justify-between"><h3 class="font-bold">Rekening &amp; E-Wallet</h3><button onclick="goTab('assets','accounts')" class="text-[13px] font-bold text-teal-700 hover:underline">Lihat semua →</button></div>
             <div id="dashAccounts" class="mt-4 space-y-3"></div>
           </div>
-        </div>
-
-        <div class="card p-6 mt-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div><h3 class="font-display font-extrabold text-lg">Goal Investasi</h3><p class="text-[12px] text-slate-500">Progress dana per tujuan — Dana Darurat, Pensiun, dll.</p></div>
-            <div class="flex gap-2"><button onclick="goTab('assets','goals')" class="btn-ghost text-[13px]">Buka Goal</button><button onclick="openGoal()" class="btn-primary text-[13px]">＋ Goal</button></div>
-          </div>
-          <div id="dashGoals" class="mt-4"></div>
-        </div>
-        <div class="card p-6 mt-5">
+            <div class="card p-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div><h3 class="font-display font-extrabold text-lg">Dividend Tracker</h3>
             <p class="text-[12px] text-slate-500">Dividen diterima dari saham IDX &amp; AS · ditampilkan dalam <b id="dashDivCurLabel">USD</b> — ganti USD/Rupiah di halaman Dividen</p></div>
@@ -183,27 +188,14 @@ onMounted(async () => { await import('./legacy.js'); });
           </div>
           <div id="dashDividends" class="mt-4"></div>
         </div>
-        <div class="card p-5 mt-5">
-          <h3 class="font-bold mb-1">Alokasi Aset</h3>
-          <p class="text-[12px] text-slate-500 mb-3">Di mana kekayaan Anda ditempatkan</p>
-          <div class="flex items-center gap-5 flex-wrap">
-            <div class="w-[110px] h-[110px] flex-shrink-0 relative"><canvas id="allocChart"></canvas></div>
-            <div id="allocLegend" class="flex-1 space-y-2 text-[13px] min-w-[180px]"></div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 mt-5 pb-4">
-          <div class="card p-6">
+            <div class="card p-5">
             <div class="flex items-center justify-between"><h3 class="font-bold">Portofolio Teratas</h3><button onclick="goTab('assets','investments')" class="text-[13px] font-bold text-teal-700 hover:underline">Lihat →</button></div>
             <div id="dashHoldings" class="mt-4 space-y-3"></div>
           </div>
-          <div class="card p-6">
-            <div class="flex items-center justify-between"><h3 class="font-bold">Progres Anggaran</h3><button onclick="goTab('cashflow','budgets')" class="text-[13px] font-bold text-teal-700 hover:underline">Atur →</button></div>
-            <div id="dashBudgets" class="mt-4 space-y-4"></div>
-          </div>
-          <div class="card p-6">
+            <div class="card p-5">
             <div class="flex items-center justify-between"><h3 class="font-bold">Transaksi Terakhir</h3><button onclick="goTab('cashflow','transactions')" class="text-[13px] font-bold text-teal-700 hover:underline">Lihat →</button></div>
             <div id="dashRecent" class="mt-3 divide-y divide-slate-100"></div>
+          </div>
           </div>
         </div>
 </section>
