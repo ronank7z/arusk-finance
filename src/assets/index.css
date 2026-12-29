@@ -175,7 +175,6 @@ main section.page{min-width:0}
 .dark .divide-slate-100>*,.dark .divide-y>*{border-color:#2A3649!important}
 .dark table th,.dark table td{border-color:#2A3649!important;color:#C3D0E0!important}
 .dark table th{color:#9AA9BE!important}
-.dark table tr:hover td{background:rgba(255,255,255,.045)!important}
 .dark .prog,.dark .table-scroll::-webkit-scrollbar-track{background:#243044!important}
 .dark .badge{filter:none}
 /* Modal, toast, tooltip, chart grid */
@@ -239,3 +238,23 @@ footer{padding-bottom:1rem!important;padding-top:.5rem!important}
   .subnav{width:100%}
   .subtab{flex:1;text-align:center;padding:.45rem .5rem}
 }
+
+/* --- Table row hover: light & dark, halus & konsisten --- */
+.table-scroll tbody tr{transition:background-color .14s ease}
+.table-scroll tbody tr td{transition:background-color .14s ease,color .14s ease}
+
+/* LIGHT: tint teal sangat lembut + garis kiri halus saat di-hover */
+.table-scroll tbody tr:hover td{background:#F0FDF9!important}
+.table-scroll tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 #14B8A6}
+.table-scroll tbody tr:hover{background:#F0FDF9}
+
+/* DARK: elevasi tipis, tanpa putih menyilaukan */
+.dark .table-scroll tbody tr:hover td{background:#243347!important;color:#E6EDF7!important}
+.dark .table-scroll tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 #38B2A6}
+.dark .table-scroll tbody tr:hover{background:#243347}
+.dark .table-scroll tbody tr:hover .text-slate-400{color:#C3D0E0!important}
+
+/* Header & tombol aksi ikut merespons halus */
+.table-scroll thead th{transition:background-color .14s ease,color .14s ease}
+.dark .table-scroll thead th{background:#1D2739}
+.table-scroll tbody tr:hover button{filter:brightness(1.05)}
