@@ -1940,10 +1940,48 @@ async function yahooPrice(symbol){
   return parseYahoo(JSON.parse(txt.slice(s,en+1)));
 }
 async function refreshFX(){
-  try{const r=await fetchTimeout('https://open.er-api.com/v6/latest/USD',12000);const j=await r.json();const idr=Number(j&&j.rates&&j.rates.IDR);if(idr>0){state.settings.usdRate=Math.round(idr);state.settings.fxUpdatedAt=new Date().toISOString();save();return idr}}catch(e){}
+  try{
+    const r=await fetchTimeout('https://open.er-api.com/v6/latest/USD',12000);
+    const j=await r.json();
+    const idr=Number(j&&j.rates&&j.rates.IDR);
+    if(idr>0&&isFinite(idr)){
+      const oldRate=rate();const next=Math.round(idr);
+      state.settings.usdRate=next;state.settings.fxUpdatedAt=new Date().toISOString();
+      // Render ULANG seluruh angka yang bergantung pada kurs sebelum simpan & toast
+      applyFXChange(oldRate,next);
+      save();return next;
+    }
+  }catch(e){}
   return null;
 }
-async function refreshFXBtn(){const b=$('btnFx');if(b){b.disabled=true;b.textContent='Mengambil kurs…'}const r=await refreshFX();if(b){b.disabled=false;b.textContent='⟳ Perbarui Kurs USD/IDR (Online)'}renderSettings();renderAll();toast(r?('Kurs USD/IDR real-time diperbarui: <b>'+fmtIDR(r)+'</b>.'):'Gagal mengambil kurs — periksa koneksi internet.',!!r)}
+function applyFXChange(oldRate,newRate){
+  // Semua turunan kurs: nilai investasi USD, P/L, total aset, net worth, dividen, goals, laporan, header
+  if($('setUsdRate'))$('setUsdRate').value=newRate;
+  if($('fxRateLabel'))$('fxRateLabel').textContent='USD/IDR '+newRate.toLocaleString('id-ID');
+  if($('fxUpdatedLabel'))$('fxUpdatedLabel').textContent=state.settings.fxUpdatedAt?('Kurs diperbarui: '+new Date(state.settings.fxUpdatedAt).toLocaleString('id-ID')):'Kurs masih manual';
+  const t=totals();
+  if($('sideNetWorth')){$('sideNetWorth').textContent=fmtShort(t.netWorth);$('sideNetWorth').style.color=t.netWorth<0?'#FDA4AF':''}
+  if($('sideNetWorthSub'))$('sideNetWorthSub').textContent='dari '+state.accounts.length+' rekening · '+state.holdings.length+' investasi';
+  renderAll();
+  // Kurs memengaruhi semua panel — render ulang semuanya, bukan hanya halaman aktif,
+  // agar saat pindah halaman (atau saat di-export) angkanya sudah sinkron.
+  renderDashboard();
+  renderInvestments();
+  renderDividends();
+  renderGoals();
+  renderReport();
+  renderSettings();
+  return t;
+}
+async function refreshFXBtn(){
+  const b=$('btnFx');if(b){b.disabled=true;b.textContent='Mengambil kurs…'}
+  const before=rate();
+  const r=await refreshFX();
+  if(b){b.disabled=false;b.textContent='⟳ Perbarui Kurs USD/IDR (Online)'}
+  renderSettings();
+  applyFXChange(before,rate());
+  toast(r&&r!==before?('Kurs USD/IDR diperbarui: <b>'+rate().toLocaleString('id-ID')+'</b> (dari '+before.toLocaleString('id-ID')+') — seluruh nilai USD, portofolio, dividen & net worth dihitung ulang.'):(r?'Kurs USD/IDR tetap <b>'+rate().toLocaleString('id-ID')+'</b> (sama seperti sumber online).':'Gagal mengambil kurs — koneksi ke open.er-api.com terputus; kurs lama '+rate().toLocaleString('id-ID')+' tetap dipakai.'),!!r);
+}
 const COINGECKO_IDS={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',USDT:'tether',XRP:'ripple',DOGE:'dogecoin',ADA:'cardano',BNB:'binancecoin'};
 const MANUAL_MARKETS=['RDPU','RDPT','SBN'];
 async function updatePrices(){
@@ -2043,10 +2081,11 @@ function deleteCategory(id){
 /* ================= SETTINGS / IMPORT EXPORT ================= */
 function saveSettings(){
   state.settings.userName=$('setUserName').value.trim()||'Pengguna';
+  const before=rate();
   state.settings.usdRate=Number($('setUsdRate').value)||16200;
-  save();renderSettings();renderAll();
-  const t=totals();$('sideNetWorth').textContent=fmtShort(t.netWorth);
-  toast('Pengaturan tersimpan. Kurs USD/IDR '+rate().toLocaleString('id-ID'));
+  state.settings.fxUpdatedAt=new Date().toISOString();
+  save();renderSettings();applyFXChange(before,rate());
+  toast('Pengaturan tersimpan. Kurs USD/IDR <b>'+rate().toLocaleString('id-ID')+'</b> — seluruh nilai USD & net worth dihitung ulang.');
 }
 function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function exportJSON(){
