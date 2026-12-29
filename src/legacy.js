@@ -466,19 +466,40 @@ function renderInvestments(){
       +`<span class="text-[12px] font-normal text-slate-400">total gain/loss dari modal</span>`;
   }
   const _top8pl=top8.map(h=>{const v=holdValueIDR(h),c=holdCostIDR(h);return c?(v-c)/c*100:0});
-  const _xLabels=top8.map((h,i)=>holdCode(h)+'\n'+(_top8pl[i]>=0?'+':'')+_top8pl[i].toFixed(1)+'%');
+  const _barColors=top8.map((h,i)=>{
+    const v=holdValueIDR(h)-holdCostIDR(h);
+    return v>=0?(v===0?'#0D9488':'#10B981'):'#F43F5E';
+  });
+  const _pctAboveBars={
+    id:'pctAboveBars',
+    afterDatasetsDraw(chart){
+      const meta=chart.getDatasetMeta(1);if(!meta||!meta.data)return;
+      const ctx=chart.ctx;
+      ctx.save();
+      ctx.font='700 10px "JetBrains Mono", ui-monospace, monospace';
+      ctx.textAlign='center';ctx.textBaseline='bottom';
+      meta.data.forEach((bar,i)=>{
+        const p=_top8pl[i]||0;
+        const txt=(p>0?'+':'')+p.toFixed(1)+'%';
+        ctx.fillStyle=_barColors[i];
+        ctx.fillText(txt,bar.x,Math.max(bar.y-5,chart.chartArea.top+11));
+      });
+      ctx.restore();
+    }
+  };
   makeChart('invChart',{
-    data:{labels:_xLabels,datasets:[
+    data:{labels:top8.map(h=>holdCode(h)),datasets:[
       {type:'bar',label:'Modal',data:top8.map(h=>holdCostIDR(h)),backgroundColor:'#CBD5E1',borderRadius:6,barPercentage:.6,categoryPercentage:.8},
-      {type:'bar',label:'Nilai Kini',data:top8.map(h=>holdValueIDR(h)),backgroundColor:'#7C3AED',borderRadius:6,barPercentage:.6,categoryPercentage:.8}
+      {type:'bar',label:'Nilai Kini',data:top8.map(h=>holdValueIDR(h)),backgroundColor:_barColors,borderRadius:6,barPercentage:.6,categoryPercentage:.8}
     ]},
-    options:{responsive:true,maintainAspectRatio:false,
+    plugins:[_pctAboveBars],
+    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:18}},
       plugins:{legend:{position:'top',align:'end',labels:{boxWidth:12,usePointStyle:true}},
         tooltip:{callbacks:{
           label:c=>' '+c.dataset.label+': '+fmtIDR(c.parsed.y),
           afterBody:items=>{
             const i=items[0]?items[0].dataIndex:-1;
-            if(i<0||!_top8pl[i])return[];
+            if(i<0)return[];
             const v=holdValueIDR(top8[i])-holdCostIDR(top8[i]);
             return ['Gain/Loss: '+(v>=0?'+':'−')+fmtShort(Math.abs(v))+' ('+(_top8pl[i]>=0?'+':'')+_top8pl[i].toFixed(2)+'%)'];
           }
