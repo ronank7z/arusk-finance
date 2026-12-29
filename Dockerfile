@@ -5,6 +5,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
+# Cache-buster: pastikan layer COPY terbaru ikut terbit tiap perubahan source/asset
+ARG BUILD_REV=latest
 COPY . .
 RUN npm run build && mkdir -p data
 

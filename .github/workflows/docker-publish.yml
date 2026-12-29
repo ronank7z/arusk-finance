@@ -41,5 +41,7 @@ jobs:
           tags: |
             ${{ steps.img.outputs.image }}:latest
             ${{ steps.img.outputs.image }}:sha-${{ github.sha }}
+          build-args: |
+            BUILD_REV=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
