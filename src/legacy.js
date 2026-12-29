@@ -459,10 +459,26 @@ function renderInvestments(){
   $('invAllocLegend').innerHTML=entries.map(([k,v])=>`<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${INV_COLORS(k)}"></span><span class="flex-1 text-slate-600">${INV_LABELS(k)}</span><b>${fmtShort(v)}</b><span class="text-slate-400 w-10 text-right">${pct(v,t.inv)}%</span></div>`).join('')||'<span class="text-slate-400">Belum ada investasi</span>';
   // value vs cost per holding (top 8)
   const top8=[...state.holdings].sort((a,b)=>holdValueIDR(b)-holdValueIDR(a)).slice(0,8);
-  makeChart('invChart',{data:{labels:top8.map(h=>h.ticker),datasets:[
+  const _gb=$('invChartGainBadge');
+  if(_gb){
+    const _col=pl>=0?'#059669':'#E11D48';
+    _gb.innerHTML=`<span class="badge font-mono" style="background:${_col}18;color:${_col}">${pl>=0?'▲ +':'▼ −'}${plp.toFixed(2)}% (${pl>=0?'+':'−'}${fmtShort(Math.abs(pl))})</span>`
+      +`<span class="text-[12px] font-normal text-slate-400">total gain/loss dari modal</span>`;
+  }
+  const _top8pl=top8.map(h=>{const v=holdValueIDR(h),c=holdCostIDR(h);return c?(v-c)/c*100:0});
+  const _xLabels=top8.map((h,i)=>holdCode(h)+'\n'+(_top8pl[i]>=0?'+':'')+_top8pl[i].toFixed(1)+'%');
+  makeChart('invChart',{data:{labels:_xLabels},datasets:[
     {type:'bar',label:'Modal',data:top8.map(h=>holdCostIDR(h)),backgroundColor:'#CBD5E1',borderRadius:6,barPercentage:.6,categoryPercentage:.8},
     {type:'bar',label:'Nilai Kini',data:top8.map(h=>holdValueIDR(h)),backgroundColor:'#7C3AED',borderRadius:6,barPercentage:.6,categoryPercentage:.8}
-  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',align:'end',labels:{boxWidth:12,usePointStyle:true}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+fmtIDR(c.parsed.y)}}},scales:{x:{grid:{display:false}},y:{ticks:{callback:v=>fmtShort(v)}}}}});
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'top',align:'end',labels:{boxWidth:12,usePointStyle:true}},
+      tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+fmtIDR(c.parsed.y),afterBody:items=>{
+        const i=items[0]?.dataIndex;
+        if(i===undefined||!_top8pl[i])return[];
+        const v=top8[i]?holdValueIDR(top8[i])-holdCostIDR(top8[i]):0;
+        return ['Gain/Loss: '+(v>=0?'+':'−')+fmtShort(Math.abs(v))+' ('+(_top8pl[i]>=0?'+':'')+_top8pl[i].toFixed(2)+'%)'];
+      }}}},
+    scales:{x:{grid:{display:false},ticks:{font:{family:'JetBrains Mono, monospace'}}},y:{ticks:{callback:v=>fmtShort(v)}}}}});
   renderLiquidations();renderInvestTx();renderInstrumentCategories();
 }
 

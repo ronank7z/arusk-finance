@@ -262,7 +262,8 @@ onMounted(async () => { await import('./legacy.js'); });
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5" id="invSummary"></div>
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-5">
           <div class="xl:col-span-2 card p-6">
-            <div class="flex flex-wrap justify-between gap-2"><div><h3 class="font-bold">Nilai Portofolio vs Modal</h3><p class="text-[12px] text-slate-500">Saham IDX &amp; AS, reksa dana pasar uang, SBN, kripto, dan emas</p><p id="invUpdatedLabel" class="text-[12px] text-teal-700 font-semibold mt-1"></p></div><button id="btnUpdatePrices" onclick="updatePrices()" class="btn-ghost text-[13px]">⟳ Ambil Harga Real-Time (Online)</button></div>
+            <div class="flex flex-wrap justify-between gap-2"><div><h3 class="font-bold">Nilai Portofolio vs Modal</h3>
+            <div id="invChartGainBadge" class="inline-flex items-center gap-2 mt-1 text-[13px] font-bold"></div><p class="text-[12px] text-slate-500">Saham IDX &amp; AS, reksa dana pasar uang, SBN, kripto, dan emas</p><p id="invUpdatedLabel" class="text-[12px] text-teal-700 font-semibold mt-1"></p></div><button id="btnUpdatePrices" onclick="updatePrices()" class="btn-ghost text-[13px]">⟳ Ambil Harga Real-Time (Online)</button></div>
             <div class="h-[230px] mt-4"><canvas id="invChart"></canvas></div>
           </div>
           <div class="card p-6">
