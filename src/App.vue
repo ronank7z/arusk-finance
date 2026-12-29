@@ -14,7 +14,7 @@ onMounted(async () => { await import('./legacy.js'); });
     <div class="w-full max-w-[400px] my-8">
       <button onclick="toggleTheme()" id="authThemeToggle" class="absolute top-5 right-5 btn-ghost !px-3 text-[13px]" title="Ganti tema terang/gelap">◐</button>
       <div class="flex items-center justify-center gap-3 mb-5">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center font-black text-xl text-white shadow-lg shadow-teal-500/30">A</div>
+        <img src="/logo.svg" alt="ArusKu" class="w-12 h-12 rounded-2xl shadow-lg shadow-teal-500/20">
         <div><div class="font-display font-extrabold text-xl text-white leading-none">ArusKu</div><div class="text-[12px] text-slate-400 mt-1">Finance &amp; Net Worth OS</div></div>
       </div>
       <div class="bg-white rounded-3xl shadow-2xl p-7">
@@ -45,7 +45,7 @@ onMounted(async () => { await import('./legacy.js'); });
   <aside id="sidebar" class="w-[260px] flex-shrink-0 bg-[#0A1120] text-white flex flex-col sticky top-0 h-screen z-40">
     <div class="px-6 pt-7 pb-5 side-hide">
       <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center font-black text-xl shadow-lg shadow-teal-500/30">A</div>
+        <img src="/logo.svg" alt="ArusKu" class="w-11 h-11 rounded-2xl shadow-lg shadow-teal-500/20">
         <div>
           <div class="font-display font-extrabold text-lg leading-none">ArusKu</div>
           <div class="text-[11px] text-slate-400 mt-1">Finance &amp; Net Worth OS</div>
