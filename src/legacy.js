@@ -466,46 +466,70 @@ function renderInvestments(){
       +`<span class="text-[12px] font-normal text-slate-400">total gain/loss dari modal</span>`;
   }
   const _top8pl=top8.map(h=>{const v=holdValueIDR(h),c=holdCostIDR(h);return c?(v-c)/c*100:0});
-  const _barColors=top8.map((h,i)=>{
-    const v=holdValueIDR(h)-holdCostIDR(h);
-    return v>=0?(v===0?'#0D9488':'#10B981'):'#F43F5E';
-  });
-  const _pctAboveBars={
-    id:'pctAboveBars',
-    afterDatasetsDraw(chart){
-      const meta=chart.getDatasetMeta(1);if(!meta||!meta.data)return;
-      const ctx=chart.ctx;
+  // Model candle: 1 bar per aset, garis putus-putus putih = modal, badan hijau/merah
+  // tumbuh ke atas (gain) atau ke bawah (loss) dari garis modal menurut % gain/loss.
+  const _costVals=top8.map(h=>holdCostIDR(h));
+  const _curVals=top8.map(h=>holdValueIDR(h));
+  const _maxCost=Math.max(..._costVals,1);
+  const _band=_maxCost*0.42; // skala visual badan gain/loss
+  const _barColors=_top8pl.map((p,i)=>p>0?'#10B981':p<0?'#F43F5E':'#94A3B8');
+  const _candleState={};
+  _candleState.top8=top8;_candleState.cost=_costVals;_candleState.pl=_top8pl;_candleState.colors=_barColors;_candleState.band=_band;_candleState.maxCost=_maxCost;
+  const _candlePlugin={
+    id:'candleBars',
+    afterDraw(chart){
+      if(chart.canvas.id!=='invChart')return;
+      const st=window.__candleState||_candleState;
+      const ctx=chart.ctx,xs=chart.scales.x,ys=chart.scales.y;
+      if(!xs||!ys||!st.top8.length)return;
       ctx.save();
-      ctx.font='700 10px "JetBrains Mono", ui-monospace, monospace';
-      ctx.textAlign='center';ctx.textBaseline='bottom';
-      meta.data.forEach((bar,i)=>{
-        const p=_top8pl[i]||0;
-        const txt=(p>0?'+':'')+p.toFixed(1)+'%';
-        ctx.fillStyle=_barColors[i];
-        ctx.fillText(txt,bar.x,Math.max(bar.y-5,chart.chartArea.top+11));
-      });
+      for(let i=0;i<st.top8.length;i++){
+        const x=xs.getPixelForValue(i);
+        const yCost=ys.getPixelForValue(st.cost[i]);
+        const p=st.pl[i]||0;
+        const pxPerRupiah=(ys.getPixelForValue(0)-ys.getPixelForValue(st.maxCost))/Math.max(1,st.maxCost);
+        const h=Math.min((ys.bottom-ys.top)*0.42,Math.abs(p/100)*st.band*pxPerRupiah);
+        const bodyH=Math.max(5,h);
+        const yTop=p>=0?yCost-bodyH:yCost;
+        const w=Math.min(46,Math.abs(xs.getPixelForValue(1)-xs.getPixelForValue(0))*0.45||36);
+        ctx.fillStyle=st.colors[i];
+        ctx.beginPath();ctx.roundRect(x-w/2,yTop,w,bodyH,4);ctx.fill();
+        ctx.save();ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=2;
+        ctx.globalAlpha=1;ctx.strokeStyle='#FFFFFF';ctx.lineWidth=2.5;ctx.setLineDash([6,4]);
+        const yDash=Math.round(yCost)+0.5;ctx.beginPath();ctx.moveTo(Math.round(x-w/2-10),yDash);ctx.lineTo(Math.round(x+w/2+10),yDash);ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle=st.colors[i];
+        ctx.font='700 10px "JetBrains Mono", ui-monospace, monospace';
+        ctx.textAlign='center';ctx.textBaseline=p>=0?'bottom':'top';
+        ctx.fillText((p>0?'+':'')+p.toFixed(1)+'%',x,p>=0?yTop-4:yTop+bodyH+4);
+      }
       ctx.restore();
     }
   };
+  window.__candleState=_candleState;
+  if(!window.__candleRegistered){Chart.register(_candlePlugin);window.__candleRegistered=true}
+  const _allVals=_costVals.concat(_curVals);
+  const _yMin=Math.max(0,Math.min(..._allVals)*0.7),_yMax=Math.max(..._allVals)*1.25||1;
   makeChart('invChart',{
     data:{labels:top8.map(h=>holdCode(h)),datasets:[
-      {type:'bar',label:'Modal',data:top8.map(h=>holdCostIDR(h)),backgroundColor:'#CBD5E1',borderRadius:6,barPercentage:.6,categoryPercentage:.8},
-      {type:'bar',label:'Nilai Kini',data:top8.map(h=>holdValueIDR(h)),backgroundColor:_barColors,borderRadius:6,barPercentage:.6,categoryPercentage:.8}
+      {type:'bar',label:'Modal',data:_costVals,hidden:true},
+      {type:'bar',label:'Nilai Kini',data:_curVals,hidden:true}
     ]},
-    plugins:[_pctAboveBars],
-    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:18}},
-      plugins:{legend:{position:'top',align:'end',labels:{boxWidth:12,usePointStyle:true}},
+    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:20,bottom:8}},
+      plugins:{legend:{display:false},order:['candleBars'],
         tooltip:{callbacks:{
-          label:c=>' '+c.dataset.label+': '+fmtIDR(c.parsed.y),
+          title:items=>{const i=items[0]?.dataIndex;return i!==undefined?top8[i].name:''},
+          label:()=>null,
           afterBody:items=>{
-            const i=items[0]?items[0].dataIndex:-1;
-            if(i<0)return[];
-            const v=holdValueIDR(top8[i])-holdCostIDR(top8[i]);
-            return ['Gain/Loss: '+(v>=0?'+':'−')+fmtShort(Math.abs(v))+' ('+(_top8pl[i]>=0?'+':'')+_top8pl[i].toFixed(2)+'%)'];
+            const i=items[0]?items[0].dataIndex:-1;if(i<0)return[];
+            const v=_curVals[i]-_costVals[i];
+            return ['Modal: '+fmtIDR(_costVals[i]),'Nilai Kini: '+fmtIDR(_curVals[i]),
+              'Gain/Loss: '+(v>=0?'+':'−')+fmtShort(Math.abs(v))+' ('+(_top8pl[i]>=0?'+':'')+_top8pl[i].toFixed(2)+'%)'];
           }
         }}
       },
-      scales:{x:{grid:{display:false},ticks:{font:{family:'JetBrains Mono, monospace'}}},y:{ticks:{callback:v=>fmtShort(v)}}}
+      scales:{x:{grid:{display:false},ticks:{font:{family:'JetBrains Mono, monospace'}}},
+              y:{min:_yMin,max:_yMax,ticks:{callback:v=>fmtShort(v)}}}
     }
   });
   renderLiquidations();renderInvestTx();renderInstrumentCategories();
@@ -2118,4 +2142,4 @@ Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,del
 Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
 
 Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal,dashCashShift,dashCashSet,dashCashSetToday});
-Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange}),openInstrumentCategory,saveInstrumentCategory,deleteInstrumentCategory,renderInstrumentCategories,normalizeMarkets,onMoneyInput,applyMoneyQuick,clearMoneyInput,toggleTheme});
+Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange}),openInstrumentCategory,saveInstrumentCategory,deleteInstrumentCategory,renderInstrumentCategories,normalizeMarkets,onMoneyInput,applyMoneyQuick,clearMoneyInput,toggleTheme,getChart:(id)=>charts[id]});
