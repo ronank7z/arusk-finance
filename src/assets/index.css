@@ -62,12 +62,7 @@
   .bank-card{transition:.2s}.bank-card:hover{transform:translateY(-3px);box-shadow:0 16px 32px rgba(15,23,42,.10)}
   .provider-btn{transition:.15s;cursor:pointer}.provider-btn:hover{transform:translateY(-2px);border-color:#0F766E!important}
   .provider-btn.selected{border-color:#0F766E!important;background:#F0FDF9;box-shadow:0 0 0 3px rgba(15,118,110,.15)}
-  @media(max-width:900px){
-    aside#sidebar{width:100%!important;height:auto!important;position:relative!important}
-    #sidebar nav{flex-direction:row!important;overflow-x:auto;padding:8px 12px!important}
-    #layout{flex-direction:column}
-    .side-hide{display:none!important}
-  }
+
 
 /* --- Table overflow: tabel panjang scroll horizontal di dalam kartu, tidak meluber --- */
 .table-scroll{
@@ -121,7 +116,6 @@ main section.page{min-width:0}
   --ring:172 48% 50%;
 }
 .dark body,.dark{background:#141B29;color:#D6DFEC}
-.dark #layout,.dark main,.dark section.page,.dark .p-5.lg\:p-8{max-width:100%}
 .dark .card,.dark .bank-card,.dark .rounded-3xl.bg-white{
   background:#1A2333!important;border-color:#2A3649!important;color:#D6DFEC!important;
   box-shadow:0 1px 3px rgba(0,0,0,.25)!important;
@@ -223,7 +217,8 @@ footer{padding-bottom:1rem!important;padding-top:.5rem!important}
 
 /* Navigasi nyaman: sidebar desktop + bottom bar mobile */
 @media(max-width:900px){
-  #sidebar{position:sticky!important;top:0!important;padding-bottom:0!important;width:100%!important}
+  #layout{flex-direction:column!important}
+  aside#sidebar,#sidebar{position:sticky!important;top:0!important;padding-bottom:0!important;width:100%!important;height:auto!important}
   #sidebar .side-hide{display:none!important}
   #sidebar nav{flex-direction:row!important;overflow-x:auto;padding:6px 10px!important;gap:4px!important;justify-content:space-between}
   #sidebar nav .nav-btn{width:auto!important;flex:1 0 auto;justify-content:center;padding:8px 10px!important;font-size:12px!important;gap:6px!important}
