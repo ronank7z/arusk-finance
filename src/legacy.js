@@ -467,18 +467,26 @@ function renderInvestments(){
   }
   const _top8pl=top8.map(h=>{const v=holdValueIDR(h),c=holdCostIDR(h);return c?(v-c)/c*100:0});
   const _xLabels=top8.map((h,i)=>holdCode(h)+'\n'+(_top8pl[i]>=0?'+':'')+_top8pl[i].toFixed(1)+'%');
-  makeChart('invChart',{data:{labels:_xLabels},datasets:[
-    {type:'bar',label:'Modal',data:top8.map(h=>holdCostIDR(h)),backgroundColor:'#CBD5E1',borderRadius:6,barPercentage:.6,categoryPercentage:.8},
-    {type:'bar',label:'Nilai Kini',data:top8.map(h=>holdValueIDR(h)),backgroundColor:'#7C3AED',borderRadius:6,barPercentage:.6,categoryPercentage:.8}
-  ]},options:{responsive:true,maintainAspectRatio:false,
-    plugins:{legend:{position:'top',align:'end',labels:{boxWidth:12,usePointStyle:true}},
-      tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+fmtIDR(c.parsed.y),afterBody:items=>{
-        const i=items[0]?.dataIndex;
-        if(i===undefined||!_top8pl[i])return[];
-        const v=top8[i]?holdValueIDR(top8[i])-holdCostIDR(top8[i]):0;
-        return ['Gain/Loss: '+(v>=0?'+':'−')+fmtShort(Math.abs(v))+' ('+(_top8pl[i]>=0?'+':'')+_top8pl[i].toFixed(2)+'%)'];
-      }}}},
-    scales:{x:{grid:{display:false},ticks:{font:{family:'JetBrains Mono, monospace'}}},y:{ticks:{callback:v=>fmtShort(v)}}}}});
+  makeChart('invChart',{
+    data:{labels:_xLabels,datasets:[
+      {type:'bar',label:'Modal',data:top8.map(h=>holdCostIDR(h)),backgroundColor:'#CBD5E1',borderRadius:6,barPercentage:.6,categoryPercentage:.8},
+      {type:'bar',label:'Nilai Kini',data:top8.map(h=>holdValueIDR(h)),backgroundColor:'#7C3AED',borderRadius:6,barPercentage:.6,categoryPercentage:.8}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'top',align:'end',labels:{boxWidth:12,usePointStyle:true}},
+        tooltip:{callbacks:{
+          label:c=>' '+c.dataset.label+': '+fmtIDR(c.parsed.y),
+          afterBody:items=>{
+            const i=items[0]?items[0].dataIndex:-1;
+            if(i<0||!_top8pl[i])return[];
+            const v=holdValueIDR(top8[i])-holdCostIDR(top8[i]);
+            return ['Gain/Loss: '+(v>=0?'+':'−')+fmtShort(Math.abs(v))+' ('+(_top8pl[i]>=0?'+':'')+_top8pl[i].toFixed(2)+'%)'];
+          }
+        }}
+      },
+      scales:{x:{grid:{display:false},ticks:{font:{family:'JetBrains Mono, monospace'}}},y:{ticks:{callback:v=>fmtShort(v)}}}
+    }
+  });
   renderLiquidations();renderInvestTx();renderInstrumentCategories();
 }
 
