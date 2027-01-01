@@ -404,6 +404,19 @@ onMounted(async () => { await import('./legacy.js'); });
                 <div><label class="label">Kurs USD/IDR</label><input id="setUsdRate" type="number" class="input"></div>
                 <div><label class="label">Mata Uang Utama</label><select class="input" disabled><option>IDR — Rupiah Indonesia</option></select></div>
               </div>
+              <div class="rounded-2xl border border-slate-200 p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div><div class="text-[13px] font-bold">Cycle Bulanan (Periode Arus Kas &amp; Anggaran)</div><div id="cyclePreview" class="text-[12px] text-slate-400 mt-1"></div></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 mt-3">
+                  <label class="text-[12px] font-semibold text-slate-500">Mulai tanggal</label>
+                  <input id="setCycleDay" type="number" min="1" max="28" step="1" class="input !w-[85px] font-mono" onchange="saveSettings()">
+                  <button type="button" data-cycle-preset="1" onclick="setCycleDayPreset(1)" class="chip !py-1.5 !text-[12px]">1 · Kalender</button>
+                  <button type="button" data-cycle-preset="8" onclick="setCycleDayPreset(8)" class="chip !py-1.5 !text-[12px]">8 · 8–7</button>
+                  <button type="button" data-cycle-preset="25" onclick="setCycleDayPreset(25)" class="chip !py-1.5 !text-[12px]">25 · 25–24</button>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2">Contoh: mulai tanggal 8 → cycle 8 Des 2026 s.d. 7 Jan 2027. Berlaku untuk Arus Kas, Transaksi, Anggaran, Grafik, Goal &amp; Laporan PDF. Pilih 1 untuk bulan kalender biasa (1–akhir bulan).</p>
+              </div>
               <button onclick="saveSettings()" class="btn-primary">Simpan Pengaturan</button> <button id="btnFx" onclick="refreshFXBtn()" class="btn-ghost text-[13px]">⟳ Perbarui Kurs USD/IDR (Online)</button> <span id="fxUpdatedLabel" class="text-[12px] text-slate-400 ml-2"></span>
               <p class="text-[12px] text-slate-400">Kurs dipakai untuk mengkonversi saham AS (AAPL, NVDA, dst.) ke Rupiah dalam perhitungan kekayaan bersih.</p>
             </div>

@@ -8,10 +8,36 @@ const fmtShort=n=>{n=Number(n)||0;const a=Math.abs(n);if(a>=1e9)return 'Rp '+(n/
 const fmtUSD=n=>'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 const fmtNum=n=>Number(n).toLocaleString('id-ID',{maximumFractionDigits:4});
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const monthKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const calMonthKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const isoDateStr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const cycleStartDay=()=>{const n=Number(state&&state.settings&&state.settings.cycleStartDay);return Number.isInteger(n)&&n>=1&&n<=28?n:1};
+const cycleRange=key=>{
+  const p=String(key||calMonthKey()).split('-');const y=Number(p[0]),m=Number(p[1])||1,day=cycleStartDay();
+  const fromD=new Date(y,m-1,day),toD=new Date(y,m,day-1); // day=1 -> new Date(y,m,0) = akhir bulan berjalan
+  return {from:isoDateStr(fromD),to:isoDateStr(toD)};
+};
+const cycleKey=d=>{
+  const dt=typeof d==='string'?new Date(d+'T00:00:00'):(d||new Date());
+  const effective=dt.getDate()<cycleStartDay()?new Date(dt.getFullYear(),dt.getMonth()-1,1):dt;
+  return calMonthKey(effective);
+};
+const monthKey=(d=new Date())=>cycleKey(d);
 const daysAgoISO=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtDate=iso=>{try{return new Date(iso+'T00:00:00').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}catch(e){return iso}};
-const fmtMonth=key=>{try{return new Date(key+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'})}catch(e){return key}};
+const fmtMonth=key=>{
+  try{
+    if(cycleStartDay()===1)return new Date(key+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+    const r=cycleRange(key);const a=new Date(r.from+'T00:00:00'),b=new Date(r.to+'T00:00:00');
+    return a.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+' – '+b.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
+  }catch(e){return key}
+};
+const fmtCycle=key=>{
+  try{
+    if(cycleStartDay()===1)return new Date(key+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+    const r=cycleRange(key);const a=new Date(r.from+'T00:00:00'),b=new Date(r.to+'T00:00:00');
+    return a.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})+' – '+b.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+  }catch(e){return key}
+};
 const pct=(a,b)=>b?Math.round(a/b*100):0;
 const DEFAULT_MARKETS=['IDX','US','RDPU','RDPT','SBN','Crypto','Gold'];
 const DEFAULT_MARKET_LABELS={IDX:'Saham IDX 🇮🇩',US:'Saham AS 🇺🇸',RDPU:'RDPU (Pasar Uang)',RDPT:'RDPT (Pendapatan Tetap)',SBN:'SBN / Obligasi',Crypto:'Kripto',Gold:'Emas'};
@@ -117,7 +143,7 @@ function freshState(){
     ['Gaji & Upah','income','#059669'],['Freelance & Proyek','income','#0D9488'],['Bisnis & Online','income','#2563EB'],['Dividen & Bunga','income','#D97706'],['Pemasukan Lainnya','income','#64748B'],
     ['Makanan & Minuman','expense','#EA580C'],['Transport & Bahan Bakar','expense','#2563EB'],['Belanja & Fashion','expense','#DB2777'],['Tagihan & Utilitas','expense','#D97706'],['Hiburan','expense','#7C3AED'],['Kesehatan','expense','#DC2626'],['Pendidikan','expense','#0891B2'],['Keluarga & Titipan','expense','#059669'],['Lainnya','expense','#64748B'],
   ].map((c,i)=>({id:'cat'+i,name:c[0],type:c[1],color:c[2]}));
-  return {accounts:[],transactions:[],categories:cats,holdings:[],budgets:[],dividends:[],liquidations:[],investTx:[],investSeq:1,goals:[],allocations:[],settings:{userName:'Pengguna',usdRate:16200,budgetMonth:now,priceUpdatedAt:null,fxUpdatedAt:null}};
+  return {accounts:[],transactions:[],categories:cats,holdings:[],budgets:[],dividends:[],liquidations:[],investTx:[],investSeq:1,goals:[],allocations:[],settings:{userName:'Pengguna',usdRate:16200,cycleStartDay:1,budgetMonth:now,priceUpdatedAt:null,fxUpdatedAt:null}};
 }
 /* ================= STATE ================= */
 const KEY='arusku_finance_v3';
@@ -157,11 +183,17 @@ function applyTx(tx,dir){ // dir = +1 apply, -1 reverse
   else if(tx.type==='expense')adj(tx.accountId,-tx.amount);
   else if(tx.type==='transfer'){adj(tx.accountId,-tx.amount);if(tx.toAccountId)adj(tx.toAccountId,tx.amount)}
 }
-function monthTx(key){return state.transactions.filter(t=>(t.date||'').startsWith(key))}
+function monthTx(key){const r=cycleRange(key);return state.transactions.filter(t=>t.date>=r.from&&t.date<=r.to)}
 function monthSums(key){const txs=monthTx(key);return{income:txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0),expense:txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0),txs}}
 function catSpent(catId,key){return monthTx(key).filter(t=>t.type==='expense'&&t.categoryId===catId).reduce((s,t)=>s+t.amount,0)}
-function last6(){const out=[];const d=new Date();for(let i=5;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);out.push({key:monthKey(x),label:x.toLocaleDateString('id-ID',{month:'short'}),full:x.toLocaleDateString('id-ID',{month:'long',year:'numeric'})})}return out}
-function last6Ending(endKey){const out=[];const p=endKey.split('-');const ey=Number(p[0]),em=Number(p[1]);for(let i=5;i>=0;i--){const x=new Date(ey,em-1-i,1);out.push({key:monthKey(x),label:x.toLocaleDateString('id-ID',{month:'short'}),full:x.toLocaleDateString('id-ID',{month:'long',year:'numeric'})})}return out}
+function makeCycleList(endKey,n){
+  const p=String(endKey||monthKey()).split('-');const y=Number(p[0]),m=Number(p[1])||1;const out=[];
+  for(let i=n-1;i>=0;i--){const x=new Date(y,m-1-i,1);const k=calMonthKey(x);
+    out.push({key:k,label:cycleStartDay()===1?x.toLocaleDateString('id-ID',{month:'short'}):cycleStartDay()+' '+x.toLocaleDateString('id-ID',{month:'short'}),full:fmtCycle(k)})}
+  return out;
+}
+function last6(){return makeCycleList(monthKey(),6)}
+function last6Ending(endKey){return makeCycleList(endKey,6)}
 function dashCashShift(d){const cur=dashCashMonth||monthKey();const p=cur.split('-');const nd=new Date(Number(p[0]),Number(p[1])-1+d,1);let nk=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0');if(nk>monthKey())nk=monthKey();dashCashMonth=nk;renderDashboard()}
 function dashCashSet(v){dashCashMonth=v||monthKey();if(dashCashMonth>monthKey())dashCashMonth=monthKey();renderDashboard()}
 function dashCashSetToday(){dashCashMonth=monthKey();renderDashboard()}
@@ -245,9 +277,9 @@ function renderDashboard(){
   $('sideNetWorthSub').textContent='dari '+state.accounts.length+' rekening · '+state.holdings.length+' investasi';
   $('sideUserName').textContent=state.settings.userName;$('sideAvatar').textContent=(state.settings.userName||'P')[0].toUpperCase();
   $('fxRateLabel').textContent='USD/IDR '+rate().toLocaleString('id-ID');
-  $('dashMonthLabel').textContent=fmtMonth(mk);
+  $('dashMonthLabel').textContent=fmtMonth(mk);$('dashMonthLabel').title=fmtCycle(mk);
   const _isCurMonth=mk===monthKey();
-  if($('dashCashTitle'))$('dashCashTitle').textContent=_isCurMonth?'Arus Kas Bulan Ini':'Arus Kas - '+fmtMonth(mk);
+  if($('dashCashTitle'))$('dashCashTitle').textContent=_isCurMonth?('Arus Kas Cycle Ini · '+fmtMonth(mk)):('Arus Kas · '+fmtMonth(mk));
   if($('dashCashMonth'))$('dashCashMonth').value=mk;
   if($('dashCashNext')){$('dashCashNext').disabled=_isCurMonth;$('dashCashNext').classList.toggle('opacity-40',_isCurMonth);$('dashCashNext').classList.toggle('pointer-events-none',_isCurMonth)}
   if($('dashCashBackWrap'))$('dashCashBackWrap').classList.toggle('hidden',_isCurMonth);
@@ -372,7 +404,7 @@ function renderTransactions(){
   if(!$('txMonth').value)$('txMonth').value=monthKey();
   const q=($('txQ').value||'').toLowerCase(),type=$('txType').value,cat=$('txCat').value,acc=$('txAcc').value,mo=$('txMonth').value;
   let list=[...state.transactions].sort((a,b)=>b.date.localeCompare(a.date));
-  if(mo)list=list.filter(t=>t.date.startsWith(mo));
+  if(mo){const r=cycleRange(mo);list=list.filter(t=>t.date>=r.from&&t.date<=r.to)}
   if(type)list=list.filter(t=>t.type===type);
   if(cat)list=list.filter(t=>t.categoryId===cat);
   if(acc)list=list.filter(t=>t.accountId===acc||t.toAccountId===acc);
@@ -567,7 +599,21 @@ function renderCategories(){
   $('catIncome').innerHTML=state.categories.filter(c=>c.type==='income').map(row).join('')||'<p class="text-slate-400 text-sm">Belum ada kategori pemasukan.</p>';
   $('catExpense').innerHTML=state.categories.filter(c=>c.type==='expense').map(row).join('')||'<p class="text-slate-400 text-sm">Belum ada kategori pengeluaran.</p>';
 }
+function setCycleDayPreset(n){
+  const el=$('setCycleDay');if(el)el.value=n;
+  saveSettings();
+}
+function renderCycleSettings(){
+  const day=cycleStartDay();
+  if($('setCycleDay'))$('setCycleDay').value=day;
+  if($('cyclePreview')){
+    const r=cycleRange(monthKey());
+    $('cyclePreview').textContent='Cycle aktif: '+fmtCycle(monthKey())+' · mulai tanggal '+day+' tiap bulan'+(day===1?' (kalender)':' (tanggal '+(day-1)+' berikutnya = akhir cycle)');
+  }
+  document.querySelectorAll('[data-cycle-preset]').forEach(b=>b.classList.toggle('active',Number(b.dataset.cyclePreset)===day));
+}
 function renderSettings(){
+  renderCycleSettings();
   $('setUserName').value=state.settings.userName||'';
   $('setUsdRate').value=rate();
   $('fxRateLabel').textContent='USD/IDR '+rate().toLocaleString('id-ID');
@@ -637,9 +683,8 @@ function renderDividends(){
     card('12 BULAN TERAKHIR',fmtShortDisp(dispSum(ttm)),'yield '+ttmYield.toFixed(2)+'% thd nilai portofolio','#7C3AED')+
     card('TERJADWAL',fmtShortDisp(dispSum(future)),future.length?(holdCode(future[0])+' · '+fmtDate(future[0].date)):'belum ada jadwal','#D97706');
   // monthly chart (12 months, display currency)
-  const months12=[];const nd=new Date();
-  for(let k=11;k>=0;k--){const x=new Date(nd.getFullYear(),nd.getMonth()-k,1);months12.push({key:monthKey(x),label:x.toLocaleDateString('id-ID',{month:'short'})})}
-  makeChart('divChart',{type:'bar',data:{labels:months12.map(m=>m.label),datasets:[{label:'Dividen net diterima',data:months12.map(m=>dispSum(state.dividends.filter(d=>d.date.startsWith(m.key)))),backgroundColor:'#0F766E',hoverBackgroundColor:'#14B8A6',borderRadius:6,barPercentage:.65}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+(divCur()==='IDR'?fmtIDR(c.parsed.y):fmtUSD(c.parsed.y))}}},scales:{x:{grid:{display:false}},y:{ticks:{callback:v=>fmtShortDisp(v)}}}}});
+  const months12=makeCycleList(monthKey(),12);
+  makeChart('divChart',{type:'bar',data:{labels:months12.map(m=>m.label),datasets:[{label:'Dividen net diterima',data:months12.map(m=>{const r=cycleRange(m.key);return dispSum(state.dividends.filter(d=>d.date>=r.from&&d.date<=r.to))}),backgroundColor:'#0F766E',hoverBackgroundColor:'#14B8A6',borderRadius:6,barPercentage:.65}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+(divCur()==='IDR'?fmtIDR(c.parsed.y):fmtUSD(c.parsed.y))}}},scales:{x:{grid:{display:false}},y:{ticks:{callback:v=>fmtShortDisp(v)}}}}});
   // per-asset summary
   const groups={};
   state.dividends.forEach(d=>{
@@ -989,7 +1034,13 @@ function deleteInvestTxBuy(id){
 /* ================= PDF REPORT (NET WORTH SUMMARY) ================= */
 function dstrAddDays(iso,days){const d=new Date(iso+'T00:00:00');d.setDate(d.getDate()+days);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function monthEndISO(key){const p=key.split('-');const d=new Date(Number(p[0]),Number(p[1]),0);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function monthsBetween(from,to){const out=[];let y=Number(from.slice(0,4)),m=Number(from.slice(5,7));const ey=Number(to.slice(0,4)),em=Number(to.slice(5,7));let guard=0;while((y<ey||(y===ey&&m<=em))&&guard++<240){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out}
+function monthsBetween(from,to){
+  // kembalikan cycle key yang rentangnya beririsan dengan [from,to]
+  const out=[];let k=cycleKey(from),guard=0;
+  while(guard++<240){const r=cycleRange(k);if(r.from>to)break;if(r.to>=from)out.push(k);
+    const p=k.split('-');k=calMonthKey(new Date(Number(p[0]),Number(p[1]),1))}
+  return out;
+}
 function accBalAt(acc,dateStr){
   let bal=acc.balance;
   for(const tx of state.transactions){
@@ -1044,8 +1095,8 @@ function resolveReportPeriod(){
   const today=todayISO();
   if(mode==='monthly'){
     const mk=($('repMonth')&&$('repMonth').value)||monthKey();
-    let to=monthEndISO(mk);if(to>today)to=today;
-    return {mode,from:mk+'-01',to,label:'Bulanan - '+fmtMonth(mk)};
+    const r=cycleRange(mk);let to=r.to;if(to>today)to=today;
+    return {mode,from:r.from,to,label:'Bulanan ('+fmtCycle(mk)+')'};
   }
   if(mode==='yearly'){
     const cy=new Date().getFullYear();
@@ -1370,7 +1421,7 @@ function quickAddGoal(name){
   let target=0;
   if(name==='Dana Darurat'){
     let tot=0;
-    for(let i=0;i<3;i++){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');tot+=monthSums(k).expense}
+    makeCycleList(monthKey(),3).forEach(x=>{tot+=monthSums(x.key).expense});
     target=Math.round(tot/3*6);
   }
   const colors={'Dana Darurat':'#0F766E','Pensiun':'#7C3AED','Pendidikan':'#2563EB'};
@@ -2100,11 +2151,18 @@ function deleteCategory(id){
 /* ================= SETTINGS / IMPORT EXPORT ================= */
 function saveSettings(){
   state.settings.userName=$('setUserName').value.trim()||'Pengguna';
+  const oldCycle=cycleStartDay();
+  const cd=Math.max(1,Math.min(28,Number($('setCycleDay')&&$('setCycleDay').value)||1));
+  state.settings.cycleStartDay=cd;
+  if(cd!==oldCycle){
+    dashCashMonth='';
+    ['txMonth','budgetMonth','repMonth'].forEach(id=>{if($(id))$(id).value=monthKey()});
+  }
   const before=rate();
   state.settings.usdRate=Number($('setUsdRate').value)||16200;
   state.settings.fxUpdatedAt=new Date().toISOString();
   save();renderSettings();applyFXChange(before,rate());
-  toast('Pengaturan tersimpan. Kurs USD/IDR <b>'+rate().toLocaleString('id-ID')+'</b> — seluruh nilai USD & net worth dihitung ulang.');
+  toast('Pengaturan tersimpan · Cycle: <b>'+fmtCycle(monthKey())+'</b> · Kurs USD/IDR <b>'+rate().toLocaleString('id-ID')+'</b>.');
 }
 function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function exportJSON(){
@@ -2241,4 +2299,4 @@ Object.assign(window,{addCategory,applyHoldingMode,closeModals,deleteAccount,del
 Object.assign(window,{saveAccount,saveBudget,saveDividend,saveHolding,saveInvestTxEdit,saveLiquidation,saveTx,repModeChange,renderReport,generatePDF,openGoal,saveGoal,deleteGoal,quickAddGoal,openAllocation,loadAllocRows,saveAllocation,recalcAllocPreview,renderGoals});
 
 Object.assign(window,{save,renderBudgets,renderInvestments,allocMaxToGoal,allocAllToGoal,dashCashShift,dashCashSet,dashCashSetToday});
-Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange}),openInstrumentCategory,saveInstrumentCategory,deleteInstrumentCategory,goTab,setSubTab,renderSubNav,renderInstrumentCategories,normalizeMarkets,onMoneyInput,applyMoneyQuick,clearMoneyInput,toggleTheme,applyChartTheme,getChart:(id)=>charts[id]});
+Object.assign(window,{doLogin,doRegister,doLogout,switchAuthTab,openChangePassword,saveChangePassword,updateAuthUI,togglePwVisibility,getAuth:()=>({user:_currentUser,mustChange:_forcePwChange}),openInstrumentCategory,saveInstrumentCategory,deleteInstrumentCategory,goTab,setCycleDayPreset,renderCycleSettings,cycleInfo:(d)=>{const k=monthKey(d);return {k,range:cycleRange(k),label:fmtCycle(k),short:fmtMonth(k),tx:monthTx(k).map(t=>t.note)}},setSubTab,renderSubNav,renderInstrumentCategories,normalizeMarkets,onMoneyInput,applyMoneyQuick,clearMoneyInput,toggleTheme,applyChartTheme,getChart:(id)=>charts[id]});
